@@ -12,6 +12,8 @@ The vocabulary used here is defined in [`GLOSSARY.md`](GLOSSARY.md); decisions a
 
 The Viewer page itself is built and deployed from the `spacewalk` repo, which pins `@aidenlab/spacewalk-remote` (ADR 0003).
 
+**Changed Spacewalk?** Production keeps the old Spacewalk until you move `viewer.pin`. See `docs/when-spacewalk-changes.html` for what to do in each repo.
+
 ## Requirements
 
 - [Node.js](https://nodejs.org) and npm
