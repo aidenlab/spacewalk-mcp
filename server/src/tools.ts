@@ -216,7 +216,7 @@ export function registerTools(
       } catch (error) {
         console.error('[mcp] list_example_ensembles:', error)
         return errorReply(
-          'Could not get the list of example ensembles just now. Try again later, or ask the user for the URL of a .sw file to pass to load_ensemble.',
+          'Could not get the list of example ensembles just now. Try again later, or ask the user for the URL of a .sw or .cndb file to pass to load_ensemble.',
         )
       }
     },
@@ -317,7 +317,7 @@ export function registerTools(
     {
       title: 'Load a session',
       description:
-        'Load a Spacewalk session into the Room: what it shows, from a shareable URL of the full Spacewalk app or of this viewer, or from a bare session string. Only the Spacewalk part is read; the reply says what was ignored, such as IGV tracks and the Hi-C map. A URL that merely points at a session file to fetch is refused. To load a .sw file, use load_ensemble.',
+        'Load a Spacewalk session into the Room: what it shows, from a shareable URL of the full Spacewalk app or of this viewer, or from a bare session string. Only the Spacewalk part is read; the reply says what was ignored, such as IGV tracks and the Hi-C map. A URL that merely points at a session file to fetch is refused. To load a .sw or .cndb file, use load_ensemble.',
       inputSchema: {
         session: z.string().min(1).describe('A shareable URL, or a session string (blob:…).'),
         room: ROOM_ARGUMENT,

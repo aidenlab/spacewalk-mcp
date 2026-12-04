@@ -24,7 +24,7 @@ export interface CommandTool {
  * a pointer, never a name.
  */
 export const ENSEMBLE_POINTER =
-  'An ensemble is the collection of traces in one .sw file (the user may call this "the model").'
+  'An ensemble is the collection of traces in one .sw or .cndb file (the user may call this "the model").'
 
 /** The render styles a person chooses, as the tool takes them and as the protocol has them. */
 const RENDER_STYLES = {
@@ -45,15 +45,15 @@ export const COMMAND_TOOLS: CommandTool[] = [
     name: 'load_ensemble',
     title: 'Load an ensemble',
     description:
-      `Load an ensemble into Spacewalk from the URL of its .sw file. ${ENSEMBLE_POINTER} It opens at its default ensemble group and trace. Use list_example_ensembles for URLs of ensembles to try.`,
-    inputSchema: { url: z.url().describe('The URL of the .sw file.') },
+      `Load an ensemble into Spacewalk from the URL of its .sw or .cndb file. ${ENSEMBLE_POINTER} It opens at its default ensemble group and trace. Use list_example_ensembles for URLs of ensembles to try. A .cndb file is a simulated ensemble, such as ENCODE's 3D chromatin models; for an ENCODE file pass its public S3 URL (https://encode-public.s3.amazonaws.com/…), not its encodeproject.org download link. Spacewalk opens a .cndb on hg38.`,
+    inputSchema: { url: z.url().describe('The URL of the .sw or .cndb file.') },
     proposal: ({ url }) => ({ type: 'load-ensemble', url: url as string }),
   },
   {
     name: 'select_ensemble_group',
     title: 'Select an ensemble group',
     description:
-      'Make one ensemble group of the loaded ensemble current, by its key. An ensemble group is a named subset of the traces in the .sw file; one is current at a time. Spacewalk shows the group at its default trace.',
+      'Make one ensemble group of the loaded ensemble current, by its key. An ensemble group is a named subset of the traces in the file; in a .cndb file it is one chain, keyed like replica3_chr7. One is current at a time. Spacewalk shows the group at its default trace.',
     inputSchema: { key: z.string().min(1).describe('The key of the ensemble group.') },
     proposal: ({ key }) => ({ type: 'select-ensemble-group', key: key as string }),
   },

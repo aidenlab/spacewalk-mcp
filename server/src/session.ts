@@ -138,7 +138,7 @@ export type ReadSession =
   | { ok: false; message: string }
 
 const NO_SESSION =
-  'That URL carries no Spacewalk session: no spacewalkSessionURL parameter. To load a .sw file, use load_ensemble.'
+  'That URL carries no Spacewalk session: no spacewalkSessionURL parameter. To load a .sw or .cndb file, use load_ensemble.'
 
 /**
  * Read what load_session is given: a shareable URL from either app, short or long, or a bare session
