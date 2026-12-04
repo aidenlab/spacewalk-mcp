@@ -112,7 +112,7 @@ th { font-weight: 650; }
 
 <header style="display:grid;gap:12px">
   <h1>How spacewalk-mcp fits together</h1>
-  <p class="lede" style="margin:0">A map of the projects, the packages and who uses what. Accurate as of October 30, 2026. The parts about npm were last updated on November 4, 2026. The section on what the remote is was added on November 3, 2026.</p>
+  <p class="lede" style="margin:0">A map of the projects, the packages and who uses what. Accurate as of December 4, 2026. For what to do here when Spacewalk changes, see <a href="when-spacewalk-changes.html">When Spacewalk changes</a>.</p>
 </header>
 
 <div class="answers">
@@ -175,7 +175,7 @@ th { font-weight: 650; }
     <figcaption>The remote is the part that lets the Viewer and the server talk. It appears on both sides so they follow the same message rules.</figcaption>
   </figure>
   <p>A <strong>Room</strong> ties one conversation to the Viewers showing it, and it's the only place the current view is recorded. When the model makes a tool call, the Room updates and every Viewer in it redraws. When someone changes something by hand, the Viewer asks the Room to make the change.</p>
-  <p><strong>Today, all of this only runs on your laptop.</strong> Nothing is deployed yet. <a href="https://github.com/aidenlab/spacewalk-mcp/issues/11">Issue #11</a> covers the first deployment.</p>
+  <p>All of this runs in production, with a dev copy beside it and a local one on your laptop. <a href="how-spacewalk-mcp-is-deployed.html">How spacewalk-mcp is deployed</a> says where each piece lands.</p>
 </section>
 
 <section>
@@ -338,7 +338,7 @@ th { font-weight: 650; }
     <thead><tr><th>File</th><th>Name inside it</th><th>What it's for</th><th>Shared with other projects?</th></tr></thead>
     <tbody>
       <tr><td><code>spacewalk-mcp/package.json</code></td><td><code>spacewalk-mcp</code></td><td>Organizes the three folders below, so one <code>npm install</code> and one <code>npm test</code> cover them all.</td><td>No</td></tr>
-      <tr><td><code>server/package.json</code></td><td><code>spacewalk-mcp-server</code></td><td>The server. It will be sent directly to Cloudflare.</td><td>No</td></tr>
+      <tr><td><code>server/package.json</code></td><td><code>spacewalk-mcp-server</code></td><td>The server. It is deployed directly to Cloudflare.</td><td>No</td></tr>
       <tr><td><strong><code>remote/package.json</code></strong></td><td><strong><code>@aidenlab/spacewalk-remote</code></strong></td><td>The remote: the code that connects a Viewer to a Room, plus the message rules.</td><td><strong>Yes, this is the only one</strong></td></tr>
       <tr><td><code>roundtrip/package.json</code></td><td><code>spacewalk-mcp-roundtrip</code></td><td>End-to-end tests of the Viewer and server together. No tests exist yet, and it doesn't use the remote directly.</td><td>No</td></tr>
       <tr><td><code>spacewalk/package.json</code><br>(the other repo)</td><td><code>spacewalk</code></td><td>The full Spacewalk app and the Viewer. Built into websites.</td><td>No</td></tr>
@@ -414,10 +414,10 @@ th { font-weight: 650; }
   <p>The server and the Viewer run at separate web addresses, and each one has to be told where the other is. These settings cause more confusion than the packages do, and they're easy to overlook because they live in different repos.</p>
   <div class="table-wrap">
   <table>
-    <thead><tr><th>Setting</th><th>Where it's set</th><th>What it does</th><th>On your laptop</th><th>Planned in #11</th></tr></thead>
+    <thead><tr><th>Setting</th><th>Where it's set</th><th>What it does</th><th>On your laptop</th><th>Deployed (dev / prod)</th></tr></thead>
     <tbody>
-      <tr><td><code>VITE_SERVER_URL</code></td><td><code>spacewalk</code>, when the Viewer is built</td><td>Tells the Viewer where the server is</td><td><code>http://localhost:8787</code></td><td><code>spacewalk-mcp-dev.3dg.io</code></td></tr>
-      <tr><td><code>VIEWER_URL</code></td><td><code>server/wrangler.toml</code></td><td>Tells the server what address to put in a Room link</td><td><code>http://localhost:5173/viewer.html</code>, passed with <code>--var</code></td><td><code>spacewalk-viewer-dev.pages.dev</code></td></tr>
+      <tr><td><code>VITE_SERVER_URL</code></td><td><code>spacewalk</code>, when the Viewer is built</td><td>Tells the Viewer where the server is</td><td><code>http://localhost:8787</code></td><td><code>spacewalk-mcp-dev.3dg.io</code><br><code>spacewalk-mcp.3dg.io</code></td></tr>
+      <tr><td><code>VIEWER_URL</code></td><td><code>server/wrangler.toml</code></td><td>Tells the server what address to put in a Room link</td><td><code>http://localhost:5173/viewer.html</code>, passed with <code>--var</code></td><td><code>spacewalk-viewer-dev.pages.dev/viewer.html</code><br><code>spacewalk-viewer.pages.dev/viewer.html</code></td></tr>
       <tr><td><code>VIEWER_ORIGINS</code></td><td><code>server/wrangler.toml</code></td><td>Lists the websites allowed to connect to a Room</td><td><code>http://localhost:5173</code></td><td>The Viewer's own address</td></tr>
     </tbody>
   </table>
@@ -431,8 +431,8 @@ th { font-weight: 650; }
   <table>
     <thead><tr><th>Piece</th><th>Goes to</th><th>How</th><th>Status</th></tr></thead>
     <tbody>
-      <tr><td>Server</td><td>Cloudflare Workers</td><td><code>wrangler deploy</code>, which also packs in the message rules from <code>remote/</code></td><td>Not yet (#11)</td></tr>
-      <tr><td>Viewer</td><td>Cloudflare Pages</td><td>Built from <code>spacewalk</code>, including whichever remote its <code>package.json</code> names</td><td>Not yet (#11)</td></tr>
+      <tr><td>Server</td><td>Cloudflare Workers</td><td><code>wrangler deploy</code>, which also packs in the message rules from <code>remote/</code></td><td>Live, dev and prod</td></tr>
+      <tr><td>Viewer</td><td>Cloudflare Pages</td><td>Built from <code>spacewalk</code>, including whichever remote its <code>package.json</code> names. Prod builds the commit <code>viewer.pin</code> names; dev builds <code>../spacewalk</code> as it stands.</td><td>Live, dev and prod</td></tr>
       <tr><td>Remote</td><td>npm</td><td><code>publish-remote.yml</code>, started by a <code>v</code> release</td><td><a href="https://www.npmjs.com/package/@aidenlab/spacewalk-remote">0.3.0 on npm</a></td></tr>
     </tbody>
   </table>

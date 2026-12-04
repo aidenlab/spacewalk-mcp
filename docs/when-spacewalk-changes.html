@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>When Spacewalk Changes</title>
+<style>
+/* Layout: one narrow column and one table. Orange marks the one thing to remember. */
+:root {
+  --paper: #f4f4f1;
+  --ink: #1d1d1b;
+  --muted: #6e6e69;
+  --rule: #d3d3cd;
+  --signal: #d9531e;
+  --sans: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --paper: #171716; --ink: #ebebe6; --muted: #9b9b94; --rule: #3c3c38; --signal: #f07a45;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #171716; --ink: #ebebe6; --muted: #9b9b94; --rule: #3c3c38; --signal: #f07a45;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 400 16px/1.6 var(--sans); }
+.page { max-width: 46rem; margin: 0 auto; padding: 4rem 20px 5rem; }
+h1 { font-size: 1.75rem; font-weight: 500; line-height: 1.2; margin: 0 0 1.5rem; letter-spacing: -0.01em; }
+p { margin: 0 0 1rem; max-width: 40rem; }
+a { color: inherit; text-underline-offset: 0.15em; text-decoration-color: var(--rule); }
+a:hover { text-decoration-color: currentColor; }
+code { font: 0.86em var(--mono); white-space: nowrap; }
+ol { margin: 0; padding-left: 1.2rem; }
+li + li { margin-top: 0.35rem; }
+.rule { border-left: 3px solid var(--signal); padding: 0.25rem 0 0.25rem 1rem; margin: 0 0 3rem; font-size: 1.1rem; }
+.rule p { margin: 0; }
+.rule p + p { margin-top: 0.5rem; color: var(--muted); font-size: 1rem; }
+.table-wrap { overflow-x: auto; margin-bottom: 2.5rem; }
+table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+th, td { text-align: left; vertical-align: top; padding: 0.9rem 1rem 0.9rem 0; border-bottom: 1px solid var(--rule); }
+thead th { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 600; padding-top: 0; }
+tbody th { font-weight: 600; width: 30%; }
+.table__none { color: var(--muted); }
+.page__foot { font-size: 0.85rem; color: var(--muted); border-top: 1px solid var(--rule); padding-top: 1rem; }
+</style>
+</head>
+<body>
+<main class="page">
+
+<h1>When Spacewalk changes, what changes in spacewalk-mcp</h1>
+
+<div class="rule">
+  <p>spacewalk-mcp does not follow Spacewalk on its own. It ships one Spacewalk commit, written in <code>viewer.pin</code>. Until you move that pin, production keeps the old Spacewalk.</p>
+  <p>Spacewalk depends on spacewalk-mcp in one way only: the package <code>spacewalk-remote</code>, whose version is fixed in Spacewalk’s <code>package.json</code>.</p>
+</div>
+
+<div class="table-wrap">
+<table>
+  <thead><tr><th>What you’re doing</th><th>In Spacewalk</th><th>In spacewalk-mcp</th></tr></thead>
+  <tbody>
+    <tr>
+      <th>Changing Spacewalk: a fix, a look, a behavior</th>
+      <td>Merge it to <code>main</code>.</td>
+      <td>Move the pin with <code>scripts/pin-viewer.sh</code>, merge it, then tag and deploy.</td>
+    </tr>
+    <tr>
+      <th>Giving the model something new to do in Spacewalk</th>
+      <td colspan="2">
+        <ol>
+          <li><strong>spacewalk-mcp:</strong> add the tool and its message. Publish a new <code>spacewalk-remote</code>.</li>
+          <li><strong>Spacewalk:</strong> raise <code>spacewalk-remote</code> to that version, make the Viewer act on the message, and merge.</li>
+          <li><strong>spacewalk-mcp:</strong> move the pin, then tag and deploy.</li>
+        </ol>
+      </td>
+    </tr>
+    <tr>
+      <th>Changing only spacewalk-mcp: a tool’s wording or behavior</th>
+      <td class="table__none">Nothing.</td>
+      <td>Tag and deploy.</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+
+<p>Not sure if a Spacewalk change matters? Move the pin anyway. It costs nothing, and the production deploy warns you when the pin is behind Spacewalk’s <code>main</code>.</p>
+
+<p class="page__foot">The commands are in <a href="production-release.md">Production release</a> and <a href="releasing-spacewalk-remote.md">Releasing spacewalk-remote</a>. As of December 4, 2026.</p>
+</main>
+</body>
+</html>
