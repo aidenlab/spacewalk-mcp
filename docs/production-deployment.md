@@ -1,5 +1,7 @@
 # Production deployment
 
+> For everyday shipping, follow `SHIPPING.md` and run `scripts/ship.sh`. This is the reference behind it.
+
 The two procedures a production release needs: moving the pinned `spacewalk` when the Viewer page should change, and tagging and deploying a release. `docs/production-release.md` is the full reference, with every check, the rollback and what to do when something goes wrong. Viewer and Room are defined in `GLOSSARY.md`.
 
 Run every command from the root of this repo, with the `spacewalk` checkout next to it. If it is elsewhere, pass `--spacewalk <path>` to both scripts.

@@ -1,5 +1,7 @@
 # Releasing spacewalk-remote
 
+> For everyday shipping, follow `SHIPPING.md` and run `scripts/ship.sh`. This is the reference behind it.
+
 How to publish a new version of `@aidenlab/spacewalk-remote` (the `remote/` workspace) to npm, and get the Viewer page onto it. The Worker never needs a release: it reads `remote/` straight from this repo. Remote, Viewer and Room are defined in `GLOSSARY.md`.
 
 The package is at <https://www.npmjs.com/package/@aidenlab/spacewalk-remote>. 0.3.0 was its first npm version. 0.1.0 and 0.2.0 were only GitHub release tarballs (`remote-0.1.0`, `remote-0.2.0`). Leave those releases where they are, because older `spacewalk` commits still pin their URLs.

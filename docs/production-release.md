@@ -1,5 +1,7 @@
 # Releasing to production
 
+> For everyday shipping, follow `SHIPPING.md` and run `scripts/ship.sh`. This is the reference behind it.
+
 How to ship the Worker and the Viewer page to production, check them and roll back. Nothing deploys from CI: a person runs each release from their own machine. Room, Viewer, Host and Connector are defined in `GLOSSARY.md`.
 
 | | Worker | Viewer page (Pages project) |

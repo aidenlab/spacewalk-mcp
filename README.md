@@ -12,7 +12,7 @@ The vocabulary used here is defined in [`GLOSSARY.md`](GLOSSARY.md); decisions a
 
 The Viewer page itself is built and deployed from the `spacewalk` repo, which pins `@aidenlab/spacewalk-remote` (ADR 0003).
 
-**Changed Spacewalk?** Production keeps the old Spacewalk until you move `viewer.pin`. See `docs/when-spacewalk-changes.html` for what to do in each repo.
+**Shipping a change, in either repo:** see [`SHIPPING.md`](SHIPPING.md). Production keeps the old Spacewalk until `scripts/ship.sh` moves `viewer.pin`.
 
 ## Requirements
 
@@ -48,14 +48,7 @@ scripts/deploy-dev.sh [worker|viewer|all]   # test, deploy to dev, check the res
 
 To check the deploy in Claude and ChatGPT, see `docs/checking-a-host.md`.
 
-To release, tag `main` here, push the tag and deploy it. `spacewalk` is not tagged: `viewer.pin` names the `spacewalk` commit the Viewer page is built from, and `scripts/pin-viewer.sh` moves it.
-
-```sh
-git tag prod-2026-11-01 origin/main && git push origin prod-2026-11-01
-scripts/deploy-prod.sh prod-2026-11-01
-```
-
-`deploy-prod.sh` tests and deploys from throwaway worktrees, this repo at the tag and `spacewalk` at the pinned commit, so uncommitted changes never ship. A second release on a day is `prod-2026-11-01.1`. To roll back, deploy an earlier tag. The first release also creates the Worker, the Pages project and the secret. The connector URL to give Claude or ChatGPT is the Worker's address plus `/mcp`.
+To release, follow [`SHIPPING.md`](SHIPPING.md): `scripts/ship.sh` moves the pin, tags `main` and deploys. The connector URL to give Claude or ChatGPT is the Worker's address plus `/mcp`.
 
 [`docs/production-release.md`](docs/production-release.md) is the full release procedure, with its checks and rollback. [`docs/production-deployment.md`](docs/production-deployment.md) is the short version: tagging a release and moving the pin.
 
