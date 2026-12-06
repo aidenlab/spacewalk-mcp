@@ -50,6 +50,19 @@ it is published and Spacewalk raises its version.
 `ship.sh` refuses to ship when `remote/` changed but the new version is not published (steps 3–7) or
 not set in Spacewalk (steps 8–10), and names the step that was missed.
 
+## Two kinds of tag
+
+This repo has two kinds of tag, and they mark different things.
+
+- **`prod-YYYY-MM-DD`** (`.1`, `.2` for later releases that day) is a production release. `ship.sh`
+  makes it. `scripts/deploy-prod.sh <tag>` deploys it.
+- **`v<x.y.z>`**, such as `v0.3.1`, is a release of the npm package `@aidenlab/spacewalk-remote`,
+  not of spacewalk-mcp. Step 5's `gh release create` makes it, and that release is what publishes
+  the package. `ship.sh` checks for the tag to confirm a version was published from here.
+
+So a `v` tag on `main` does not mean `main` is live; only a `prod-` tag does. One commit can carry
+both. `remote-0.1.0` and `remote-0.2.0` are the package's tarball releases from before npm.
+
 ## Undo
 
 `scripts/deploy-prod.sh <the previous prod- tag>`
