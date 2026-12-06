@@ -46,6 +46,14 @@ _Avoid_: state document, session, model state
 How the 3D structure is drawn, as distinct from the furniture around it: ball and stick radius steps, whether sticks show, point size and transparency, color ramp, circular genome. Shared by everyone in the Room.
 _Avoid_: render settings, viewer settings (those are the furniture)
 
+**Current ensemble group**:
+The ensemble group the Viewers show, one at a time. Right after a load it is the default ensemble group, unnamed. Once a Viewer has drawn the load, the viewer state names it. The model learns which chromosome it is on from this group, but the Room has no locus of its own.
+_Avoid_: locus, chromosome, active group
+
+**Default ensemble group**:
+The ensemble group Spacewalk opens when none is named. Only a Viewer knows which group that is, because only a Viewer has read the file.
+_Avoid_: first group
+
 ### The camera
 
 **Camera pose**:
