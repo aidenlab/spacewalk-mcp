@@ -308,6 +308,29 @@ describe('the current ensemble group a Viewer reports', () => {
     expect(await room.look()).toMatchObject({ groupKeys: null })
   })
 
+  it('never takes the place of a group an earlier report named', async () => {
+    const { id, room } = await openRoom()
+    await room.propose({ type: 'load-ensemble', url })
+    const [first, second] = [await joinAndSync(id), await joinAndSync(id)]
+    await report(first, { version: 1, kind: 'trace', groupKey: 'replica0_chr1', groupKeys, result: drawn })
+    await report(second, { version: 1, kind: 'trace', groupKey: 'replica1_chr1', groupKeys, result: drawn })
+    expect(await room.read()).toMatchObject({ version: 1, state: { ensemble: { groupKey: 'replica0_chr1' } } })
+  })
+
+  it('makes a camera pose read at the unnamed default another place, once the group is named', async () => {
+    const { id, room } = await openRoom()
+    await room.propose({ type: 'load-ensemble', url })
+    const viewer = await joinAndSync(id)
+    await report(viewer, { version: 1, kind: 'trace', groupKey: 'replica0_chr1', groupKeys, result: drawn })
+    const camera = { position: { x: 1, y: 2, z: 3 }, target: { x: 0, y: 0, z: 0 } }
+
+    const reading = room.readCamera(5000)
+    const { requestId } = (await viewer.next()) as { requestId: string }
+    const pose = { place: { url, groupKey: null, traceKey: null }, camera }
+    viewer.send({ type: 'camera-answer', requestId, pose })
+    expect(await reading).toEqual({ camera: null, missing: 'other-place' })
+  })
+
   it('never takes the place of a group the state already names', async () => {
     const { id, room } = await openRoom()
     await room.propose({ type: 'load-ensemble', url })

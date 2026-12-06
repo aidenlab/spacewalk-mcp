@@ -140,18 +140,25 @@ function patched(settings: ViewerSettings, patch: ViewerSettingsPatch): ViewerSe
 export interface Learned {
   kind?: EnsembleKind | null
   groupKey?: string | null
+  /** Every group key the ensemble holds: kept beside the viewer state, never in it (ADR 0007). */
+  groupKeys?: string[] | null
 }
 
 /**
  * The viewer state knowing what a Viewer reported of the loaded ensemble: its kind, and the
  * current ensemble group, named only while the state leaves it the unnamed default (ADR 0007).
+ * The same state when the report adds nothing.
  */
 export function withLearned(state: ViewerState, { kind, groupKey }: Learned): ViewerState {
-  if (!state.ensemble) return state
-  const ensemble = { ...state.ensemble }
-  if (kind) ensemble.kind = kind
-  if (groupKey && ensemble.groupKey === null) ensemble.groupKey = groupKey
-  return { ...state, ensemble }
+  const ensemble = state.ensemble
+  if (!ensemble) return state
+  const newKind = kind && kind !== ensemble.kind ? kind : null
+  const newGroupKey = groupKey && ensemble.groupKey === null ? groupKey : null
+  if (newKind === null && newGroupKey === null) return state
+  return {
+    ...state,
+    ensemble: { ...ensemble, kind: newKind ?? ensemble.kind, groupKey: newGroupKey ?? ensemble.groupKey },
+  }
 }
 
 /** One rung up or down Spacewalk's radius ladder, stopping at either end. */

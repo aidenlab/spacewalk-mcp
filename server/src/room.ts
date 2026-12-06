@@ -108,7 +108,7 @@ interface Current extends Versioned {
 }
 
 /** The group keys of an ensemble, as a Viewer reported them, and the load they are of. */
-interface GroupKeys {
+interface LoadGroupKeys {
   loadedAt: number
   keys: string[]
 }
@@ -216,7 +216,7 @@ export class Room extends DurableObject<Env> {
    * earlier load, even of the same URL, changes nothing. Not a proposal, so no new version: the
    * Viewer has already drawn this one, and a new one would only ask it to draw the same thing again.
    */
-  async learn(version: number, learned: Learned & { groupKeys?: string[] | null }): Promise<Result> {
+  async learn(version: number, learned: Learned): Promise<Result> {
     const current = await this.live()
     if (!current.ok) return current
     await this.touch()
@@ -226,9 +226,11 @@ export class Room extends DurableObject<Env> {
       return versioned(current)
     }
     if (learned.groupKeys) {
-      await this.ctx.storage.put(GROUP_KEYS, { loadedAt, keys: learned.groupKeys } satisfies GroupKeys)
+      await this.ctx.storage.put(GROUP_KEYS, { loadedAt, keys: learned.groupKeys } satisfies LoadGroupKeys)
     }
-    const next: Current = { ...current, state: withLearned(current.state, learned) }
+    const state = withLearned(current.state, learned)
+    if (state === current.state) return versioned(current)
+    const next: Current = { ...current, state }
     await this.ctx.storage.put(CURRENT, next)
     return versioned(next)
   }
@@ -453,8 +455,8 @@ export class Room extends DurableObject<Env> {
   /**
    * A Viewer's realized report. The first report of a version wins, and stands for every version
    * before it; a later one, or one on an older version, changes nothing. A failure is kept
-   * whichever Viewer reports it, as is what it learned of the ensemble. A report on a version the Room has
-   * not reached is ignored.
+   * whichever Viewer reports it, as is what it learned of the ensemble. A report on a version the
+   * Room has not reached is ignored.
    */
   private async realize({ version, kind, groupKey, groupKeys, result }: RealizedMessage) {
     const current = await this.live()
@@ -575,7 +577,7 @@ export class Room extends DurableObject<Env> {
 
   /** The group keys of the ensemble loaded now, if a Viewer has reported them; a load forgets them. */
   private async groupKeys({ loadedAt }: Current): Promise<string[] | null> {
-    const stored = await this.ctx.storage.get<GroupKeys>(GROUP_KEYS)
+    const stored = await this.ctx.storage.get<LoadGroupKeys>(GROUP_KEYS)
     return stored !== undefined && stored.loadedAt === loadedAt ? stored.keys : null
   }
 

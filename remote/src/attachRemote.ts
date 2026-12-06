@@ -24,7 +24,9 @@ import {
   type ViewerState,
 } from './protocol.ts'
 
-/** How the Viewer's attempt to draw a version went, and what it learned of the ensemble it shows. */
+/**
+ * How the Viewer's attempt to draw a version went, and what it learned of the ensemble it shows.
+ */
 export interface Drawing {
   /** The ensemble's kind, once the Viewer knows it; null when it does not, or nothing is loaded. */
   kind: EnsembleKind | null
