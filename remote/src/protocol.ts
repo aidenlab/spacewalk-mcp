@@ -13,6 +13,9 @@ import { z } from 'zod'
  * The highlight messages came in at 2 without a bump: an older Viewer drops a `highlight-moved`
  * it cannot read, and an older Room refuses `highlighted` as malformed, so the Worker deploys
  * before any Viewer that sends it.
+ *
+ * The ensemble groups in a realized report came in at 2 without a bump too: they are optional, and
+ * an older Room drops fields it does not know.
  */
 export const PROTOCOL_VERSION = 2
 
@@ -190,12 +193,15 @@ export type Realization = z.infer<typeof Realization>
 /**
  * Viewer → Room: the Viewer has caught up to a version, drawn or failed in the attempt. It says
  * what kind of ensemble that version shows, once it knows; null when it does not, or nothing is
- * loaded.
+ * loaded. So too the current ensemble group it shows, and every group key the ensemble holds
+ * (ADR 0007): optional, since a Viewer that predates them leaves them out.
  */
 export const RealizedMessage = z.object({
   type: z.literal('realized'),
   version: z.int().nonnegative(),
   kind: EnsembleKind.nullable(),
+  groupKey: z.string().nullable().optional(),
+  groupKeys: z.array(z.string()).nullable().optional(),
   result: Realization,
 })
 export type RealizedMessage = z.infer<typeof RealizedMessage>

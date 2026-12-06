@@ -98,7 +98,7 @@ describe('calling a command tool', () => {
     const room = await openRoom()
     const stub = env.ROOM.getByName(room)
     await stub.propose({ type: 'load-ensemble', url: 'https://example.com/cloud.sw' })
-    await stub.recordKind(1, 'point-cloud')
+    await stub.learn(1, { kind: 'point-cloud' })
 
     const result = await call('set_render_style', { room, style: 'ribbon' })
 
@@ -110,7 +110,7 @@ describe('calling a command tool', () => {
     const room = await openRoom()
     const stub = env.ROOM.getByName(room)
     await stub.propose({ type: 'load-ensemble', url: 'https://example.com/cloud.sw' })
-    await stub.recordKind(1, 'point-cloud')
+    await stub.learn(1, { kind: 'point-cloud' })
 
     const result = await call('set_render_style', { room, style: 'ribbon' })
 

@@ -58,7 +58,7 @@ describe('attaching a Viewer to a Room', () => {
     const { draw, socket } = await joined({}, 3)
     expect(draw).toHaveBeenCalledWith(STATE, 3, null)
     expect(socket.sentOf('realized')).toEqual([
-      { type: 'realized', version: 3, kind: 'trace', result: { outcome: 'drawn' } },
+      { type: 'realized', version: 3, kind: 'trace', groupKey: null, groupKeys: null, result: { outcome: 'drawn' } },
     ])
   })
 })
@@ -372,8 +372,19 @@ describe('reporting a version realized', () => {
         type: 'realized',
         version: 4,
         kind: 'point-cloud',
+        groupKey: null,
+        groupKeys: null,
         result: { outcome: 'failed', reason: 'A point cloud has no ribbon.' },
       },
+    ])
+  })
+
+  it('reports the current ensemble group and every group key the ensemble holds', async () => {
+    const groupKeys = ['replica0_chr1', 'replica0_chr2']
+    const draw = vi.fn(() => ({ kind: 'trace' as const, groupKey: 'replica0_chr1', groupKeys }))
+    const { socket } = await joined({ draw }, 5)
+    expect(socket.sentOf('realized')).toEqual([
+      { type: 'realized', version: 5, kind: 'trace', groupKey: 'replica0_chr1', groupKeys, result: { outcome: 'drawn' } },
     ])
   })
 
@@ -403,7 +414,14 @@ describe('reporting a version realized', () => {
     })
     const { socket } = await joined({ draw }, 2)
     expect(socket.sentOf('realized')).toEqual([
-      { type: 'realized', version: 2, kind: null, result: { outcome: 'failed', reason: 'No such file.' } },
+      {
+        type: 'realized',
+        version: 2,
+        kind: null,
+        groupKey: null,
+        groupKeys: null,
+        result: { outcome: 'failed', reason: 'No such file.' },
+      },
     ])
   })
 })

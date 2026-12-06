@@ -44,8 +44,11 @@ export type Applied = { ok: true; state: ViewerState } | { ok: false; refusal: s
 
 const NO_ENSEMBLE = 'No ensemble is loaded.'
 
-/** What a proposal makes of a viewer state, or why it is refused. */
-export function apply(state: ViewerState, proposal: Proposal): Applied {
+/**
+ * What a proposal makes of a viewer state, or why it is refused. `groupKeys` are those of the
+ * loaded ensemble, once a Viewer has reported them; until then a selected key goes unchecked.
+ */
+export function apply(state: ViewerState, proposal: Proposal, groupKeys: string[] | null = null): Applied {
   const ensemble = state.ensemble
   switch (proposal.type) {
     case 'load-ensemble':
@@ -55,6 +58,7 @@ export function apply(state: ViewerState, proposal: Proposal): Applied {
       })
     case 'select-ensemble-group':
       if (!ensemble) return refused(NO_ENSEMBLE)
+      if (groupKeys && !groupKeys.includes(proposal.key)) return refused(noSuchGroup(proposal.key, groupKeys))
       return applied({
         ...state,
         ensemble: { ...ensemble, groupKey: proposal.key, traceKey: null },
@@ -97,6 +101,31 @@ export function apply(state: ViewerState, proposal: Proposal): Applied {
   }
 }
 
+/** The most group keys a refusal names. */
+const KEYS_NAMED = 10
+
+/**
+ * Why `key` is no group of the ensemble, naming some that are: those whose keys begin most like
+ * it, else the first, in the ensemble's order.
+ */
+function noSuchGroup(key: string, groupKeys: string[]): string {
+  const refusal = `The ensemble holds no ensemble group ${key}.`
+  if (groupKeys.length <= KEYS_NAMED) return `${refusal} Its group keys are ${groupKeys.join(', ')}.`
+  const named = groupKeys
+    .map((groupKey, order) => ({ groupKey, order, shared: sharedPrefixLength(key, groupKey) }))
+    .sort((a, b) => b.shared - a.shared || a.order - b.order)
+    .slice(0, KEYS_NAMED)
+    .map(({ groupKey }) => groupKey)
+  return `${refusal} Its group keys include ${named.join(', ')}, and ${groupKeys.length - KEYS_NAMED} more.`
+}
+
+/** How many characters two strings begin with in common. */
+function sharedPrefixLength(a: string, b: string): number {
+  let i = 0
+  while (i < a.length && i < b.length && a[i] === b[i]) i++
+  return i
+}
+
 /** Viewer settings with some of them changed. */
 function patched(settings: ViewerSettings, patch: ViewerSettingsPatch): ViewerSettings {
   return {
@@ -107,10 +136,29 @@ function patched(settings: ViewerSettings, patch: ViewerSettingsPatch): ViewerSe
   }
 }
 
-/** The viewer state knowing the loaded ensemble's kind, as a Viewer reported it. */
-export function withKind(state: ViewerState, kind: EnsembleKind): ViewerState {
-  if (!state.ensemble) return state
-  return { ...state, ensemble: { ...state.ensemble, kind } }
+/** What a Viewer reports of the ensemble it drew; null or absent when it does not know. */
+export interface Learned {
+  kind?: EnsembleKind | null
+  groupKey?: string | null
+  /** Every group key the ensemble holds: kept beside the viewer state, never in it (ADR 0007). */
+  groupKeys?: string[] | null
+}
+
+/**
+ * The viewer state knowing what a Viewer reported of the loaded ensemble: its kind, and the
+ * current ensemble group, named only while the state leaves it the unnamed default (ADR 0007).
+ * The same state when the report adds nothing.
+ */
+export function withLearned(state: ViewerState, { kind, groupKey }: Learned): ViewerState {
+  const ensemble = state.ensemble
+  if (!ensemble) return state
+  const newKind = kind && kind !== ensemble.kind ? kind : null
+  const newGroupKey = groupKey && ensemble.groupKey === null ? groupKey : null
+  if (newKind === null && newGroupKey === null) return state
+  return {
+    ...state,
+    ensemble: { ...ensemble, kind: newKind ?? ensemble.kind, groupKey: newGroupKey ?? ensemble.groupKey },
+  }
 }
 
 /** One rung up or down Spacewalk's radius ladder, stopping at either end. */

@@ -23,7 +23,7 @@ export function changeReply(version: number, settled: Settled, look: Look): stri
  * The Room as the model sees it: what changed that it did not cause, how many Viewers are
  * connected and how far they have realized, and the full viewer state.
  */
-export function lookReply({ version, state, viewers, realized, news }: Look): string {
+export function lookReply({ version, state, viewers, realized, groupKeys, news }: Look): string {
   const phrased = phraseNews(news)
   const lines = [
     phrased
@@ -33,6 +33,7 @@ export function lookReply({ version, state, viewers, realized, news }: Look): st
   ]
   // How a change the reply gave up on came out, once a Viewer caught up.
   if (realized) lines.push(`A Viewer has realized up to version ${realized.version}, ${phraseResult(realized)}.`)
+  if (state.ensemble) lines.push(phraseGroupKeys(groupKeys))
   return `${lines.join('\n')}\n\nViewer state (version ${version}):\n${JSON.stringify(asTold(state), null, 2)}`
 }
 
@@ -49,6 +50,14 @@ function asTold(state: ViewerState) {
       referenceRuler: fixture(referenceRuler),
     },
   }
+}
+
+/** The loaded ensemble's group keys, all of them, or that a Viewer has yet to report them (ADR 0007). */
+function phraseGroupKeys(groupKeys: string[] | null): string {
+  if (groupKeys === null) {
+    return 'The ensemble group keys are not yet known: a Viewer reports them once it has drawn the load.'
+  }
+  return `The ensemble's group keys (${groupKeys.length}): ${groupKeys.join(', ')}.`
 }
 
 function phraseResult({ result }: Realized): string {

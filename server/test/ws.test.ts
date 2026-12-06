@@ -282,6 +282,115 @@ describe('realized reports', () => {
   })
 })
 
+describe('the current ensemble group a Viewer reports', () => {
+  const url = 'https://example.com/encode.cndb'
+  const drawn = { outcome: 'drawn' }
+  const groupKeys = ['replica0_chr1', 'replica0_chr2', 'replica1_chr1']
+
+  it('names the default group the load opened at, without a new version', async () => {
+    const { id, room } = await openRoom()
+    await room.propose({ type: 'load-ensemble', url })
+    const viewer = await joinAndSync(id)
+    await report(viewer, { version: 1, kind: 'trace', groupKey: 'replica0_chr1', groupKeys, result: drawn })
+    expect(await room.read()).toMatchObject({
+      version: 1,
+      state: { ensemble: { url, groupKey: 'replica0_chr1' } },
+    })
+  })
+
+  it('is ignored when it is about an earlier load', async () => {
+    const { id, room } = await openRoom()
+    await room.propose({ type: 'load-ensemble', url })
+    await room.propose({ type: 'load-ensemble', url })
+    const viewer = await joinAndSync(id)
+    await report(viewer, { version: 1, kind: 'trace', groupKey: 'replica0_chr1', groupKeys, result: drawn })
+    expect(await room.read()).toMatchObject({ state: { ensemble: { groupKey: null } } })
+    expect(await room.look()).toMatchObject({ groupKeys: null })
+  })
+
+  it('never takes the place of a group an earlier report named', async () => {
+    const { id, room } = await openRoom()
+    await room.propose({ type: 'load-ensemble', url })
+    const [first, second] = [await joinAndSync(id), await joinAndSync(id)]
+    await report(first, { version: 1, kind: 'trace', groupKey: 'replica0_chr1', groupKeys, result: drawn })
+    await report(second, { version: 1, kind: 'trace', groupKey: 'replica1_chr1', groupKeys, result: drawn })
+    expect(await room.read()).toMatchObject({ version: 1, state: { ensemble: { groupKey: 'replica0_chr1' } } })
+  })
+
+  it('makes a camera pose read at the unnamed default another place, once the group is named', async () => {
+    const { id, room } = await openRoom()
+    await room.propose({ type: 'load-ensemble', url })
+    const viewer = await joinAndSync(id)
+    await report(viewer, { version: 1, kind: 'trace', groupKey: 'replica0_chr1', groupKeys, result: drawn })
+    const camera = { position: { x: 1, y: 2, z: 3 }, target: { x: 0, y: 0, z: 0 } }
+
+    const reading = room.readCamera(5000)
+    const { requestId } = (await viewer.next()) as { requestId: string }
+    const pose = { place: { url, groupKey: null, traceKey: null }, camera }
+    viewer.send({ type: 'camera-answer', requestId, pose })
+    expect(await reading).toEqual({ camera: null, missing: 'other-place' })
+  })
+
+  it('never takes the place of a group the state already names', async () => {
+    const { id, room } = await openRoom()
+    await room.propose({ type: 'load-ensemble', url })
+    await room.propose({ type: 'select-ensemble-group', key: 'replica1_chr1' })
+    const viewer = await joinAndSync(id)
+    await report(viewer, { version: 2, kind: 'trace', groupKey: 'replica0_chr1', groupKeys, result: drawn })
+    expect(await room.read()).toMatchObject({
+      version: 2,
+      state: { ensemble: { groupKey: 'replica1_chr1' } },
+    })
+  })
+
+  it('leaves the state as it was when the report predates ensemble groups', async () => {
+    const { id, room } = await openRoom()
+    await room.propose({ type: 'load-ensemble', url })
+    const viewer = await joinAndSync(id)
+    await report(viewer, { version: 1, kind: 'trace', result: drawn })
+    expect(await room.read()).toMatchObject({
+      version: 1,
+      state: { ensemble: { url, groupKey: null, kind: 'trace' } },
+    })
+    expect(await room.look()).toMatchObject({ groupKeys: null })
+  })
+
+  it('keeps the group keys beside the viewer state until the next load', async () => {
+    const { id, room } = await openRoom()
+    await room.propose({ type: 'load-ensemble', url })
+    const viewer = await joinAndSync(id)
+    await report(viewer, { version: 1, kind: 'trace', groupKey: 'replica0_chr1', groupKeys, result: drawn })
+    await room.propose({ type: 'select-ensemble-group', key: 'replica1_chr1' })
+    await room.propose({ type: 'select-trace', key: '3' })
+    const look = await room.look()
+    expect(look).toMatchObject({ groupKeys })
+    expect(JSON.stringify((look as { state: unknown }).state)).not.toContain('replica0_chr2')
+
+    await room.propose({ type: 'load-ensemble', url })
+    expect(await room.look()).toMatchObject({ groupKeys: null, state: { ensemble: { groupKey: null } } })
+  })
+
+  it('a session load forgets the group keys, and sets the session group', async () => {
+    const { id, room } = await openRoom()
+    await room.propose({ type: 'load-ensemble', url })
+    const viewer = await joinAndSync(id)
+    await report(viewer, { version: 1, kind: 'trace', groupKey: 'replica0_chr1', groupKeys, result: drawn })
+    const appearance = ((await room.read()) as { state: { structureAppearance: object } }).state.structureAppearance
+    await room.propose({
+      type: 'load-session',
+      ensemble: { url, groupKey: 'replica1_chr1', traceKey: null },
+      renderStyle: 'ribbon',
+      structureAppearance: appearance as never,
+      viewerSettings: {},
+      camera: null,
+    })
+    expect(await room.look()).toMatchObject({
+      groupKeys: null,
+      state: { ensemble: { groupKey: 'replica1_chr1' } },
+    })
+  })
+})
+
 describe('a look at the Room', () => {
   it('tells the hand changes since the last look, and only once', async () => {
     const { id, room } = await openRoom()
