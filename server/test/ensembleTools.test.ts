@@ -11,8 +11,15 @@ import { exampleEnsembles, EXAMPLE_ENSEMBLES_URL, type ExampleEnsembles } from '
 import { registerTools } from '../src/tools.ts'
 import LOAD_FROM_LIST from './fixtures/load-from-list.json'
 import type { ToolResult } from './mcp.ts'
+import { joinAndSync, report } from './viewer.ts'
 
 const URL_A549 = 'https://pub-398373e8d1204c57beab2ae62ef6cc91.r2.dev/A549_chr21-28-30Mb.sw'
+const URL_CNDB = 'https://encode-public.s3.amazonaws.com/2025/01/01/ENCFF776HUU.cndb'
+
+/** An ENCODE CNDB's group keys: 20 replicas, each a chain for chr1–22. */
+const CNDB_GROUP_KEYS = Array.from({ length: 20 }, (_, replica) =>
+  Array.from({ length: 22 }, (_, chr) => `replica${replica}_chr${chr + 1}`),
+).flat()
 
 /** The example list as R2 serves it, from the fixture. */
 const fromFixture = exampleEnsembles({ fetch: async () => Response.json(LOAD_FROM_LIST) })
@@ -55,6 +62,53 @@ describe('load_ensemble', () => {
     expect(await stateOf(room)).toMatchObject({
       ensemble: { url: URL_A549, groupKey: null, traceKey: null, kind: null },
     })
+    expect(reply).toContain('The ensemble group keys are not yet known')
+  })
+
+  it('names the group keys once the Viewer that drew the load reports them', async () => {
+    const room = await openRoom()
+    const viewer = await joinAndSync(room)
+
+    const replying = call('load_ensemble', { room, url: URL_CNDB })
+    const { version } = (await viewer.next()) as { version: number }
+    await report(viewer, {
+      version,
+      kind: 'trace',
+      groupKey: 'replica0_chr1',
+      groupKeys: CNDB_GROUP_KEYS,
+      result: { outcome: 'drawn' },
+    })
+    const reply = text(await replying)
+
+    expect(reply).toMatch(/^Applied and drawn\. Version 1\./)
+    expect(reply).toContain(`The ensemble's group keys (440): ${CNDB_GROUP_KEYS.join(', ')}.`)
+    expect(reply).toContain('"groupKey": "replica0_chr1"')
+  })
+})
+
+describe('read_viewer_state', () => {
+  it('says the group keys are not yet known before a Viewer reports them', async () => {
+    const room = await openRoom()
+    await call('load_ensemble', { room, url: URL_CNDB })
+
+    expect(text(await call('read_viewer_state', { room }))).toContain('The ensemble group keys are not yet known')
+  })
+
+  it('names the group keys a Viewer reported, and the current group', async () => {
+    const room = await openRoom()
+    const stub = env.ROOM.getByName(room)
+    await stub.propose({ type: 'load-ensemble', url: URL_CNDB })
+    await stub.learn(1, { kind: 'trace', groupKey: 'replica0_chr1', groupKeys: ['replica0_chr1', 'replica0_chr2'] })
+
+    const reply = text(await call('read_viewer_state', { room }))
+
+    expect(reply).toContain("The ensemble's group keys (2): replica0_chr1, replica0_chr2.")
+    expect(reply).toContain('"groupKey": "replica0_chr1"')
+  })
+
+  it('says nothing of group keys when no ensemble is loaded', async () => {
+    const room = await openRoom()
+    expect(text(await call('read_viewer_state', { room }))).not.toContain('group keys')
   })
 })
 
@@ -80,6 +134,71 @@ describe('select_ensemble_group', () => {
     expect(result.content[0].text).toMatch(/^Error: No ensemble is loaded\./)
     expect(await stateOf(room)).toMatchObject({ ensemble: null })
   })
+
+  describe('once a Viewer has reported the group keys', () => {
+    async function loadedCndb() {
+      const room = await openRoom()
+      const stub = env.ROOM.getByName(room)
+      await stub.propose({ type: 'load-ensemble', url: URL_CNDB })
+      await stub.learn(1, { kind: 'trace', groupKey: 'replica0_chr1', groupKeys: CNDB_GROUP_KEYS })
+      return room
+    }
+
+    it('is refused for a key the ensemble does not hold, naming the first keys when none is close', async () => {
+      const room = await loadedCndb()
+
+      const result = await call('select_ensemble_group', { room, key: 'nonexistent_key' })
+
+      expect(result.isError).toBe(true)
+      expect(result.content[0].text).toMatch(
+        /^Error: The ensemble holds no ensemble group nonexistent_key\. Its group keys include replica0_chr1, replica0_chr2, replica0_chr3, replica0_chr4, replica0_chr5, replica0_chr6, replica0_chr7, replica0_chr8, replica0_chr9, replica0_chr10, and 430 more\./,
+      )
+      expect(await env.ROOM.getByName(room).read()).toMatchObject({
+        version: 1,
+        state: { ensemble: { groupKey: 'replica0_chr1' } },
+      })
+    })
+
+    it('names the keys sharing the longest beginning with the one refused', async () => {
+      const room = await loadedCndb()
+
+      const result = await call('select_ensemble_group', { room, key: 'replica3_chr99' })
+
+      expect(result.content[0].text).toMatch(
+        /^Error: The ensemble holds no ensemble group replica3_chr99\. Its group keys include replica3_chr9, replica3_chr1, replica3_chr2, replica3_chr3, replica3_chr4, replica3_chr5, replica3_chr6, replica3_chr7, replica3_chr8, replica3_chr10, and 430 more\./,
+      )
+    })
+
+    it('names every key when there are few', async () => {
+      const room = await openRoom()
+      const stub = env.ROOM.getByName(room)
+      await stub.propose({ type: 'load-ensemble', url: URL_A549 })
+      await stub.learn(1, { kind: 'trace', groupKey: 'G1', groupKeys: ['G1', 'S'] })
+
+      const result = await call('select_ensemble_group', { room, key: 'G2' })
+
+      expect(result.content[0].text).toMatch(/^Error: The ensemble holds no ensemble group G2\. Its group keys are G1, S\./)
+    })
+
+    it('is applied for a key the ensemble holds', async () => {
+      const room = await loadedCndb()
+
+      const reply = text(await call('select_ensemble_group', { room, key: 'replica3_chr7' }))
+
+      expect(reply).toMatch(/^Applied, not shown yet — no viewer is open\. Version 2\./)
+      expect(await stateOf(room)).toMatchObject({ ensemble: { groupKey: 'replica3_chr7' } })
+    })
+  })
+
+  it('is applied for any key while the group keys are not yet known', async () => {
+    const room = await openRoom()
+    await call('load_ensemble', { room, url: URL_CNDB })
+
+    const reply = text(await call('select_ensemble_group', { room, key: 'nonexistent_key' }))
+
+    expect(reply).toMatch(/^Applied, not shown yet — no viewer is open\. Version 2\./)
+    expect(await stateOf(room)).toMatchObject({ ensemble: { groupKey: 'nonexistent_key' } })
+  })
 })
 
 describe('set_render_style', () => {
@@ -100,7 +219,7 @@ describe('set_render_style', () => {
     const room = await openRoom()
     const stub = env.ROOM.getByName(room)
     await stub.propose({ type: 'load-ensemble', url: URL_A549 })
-    await stub.recordKind(1, 'point-cloud')
+    await stub.learn(1, { kind: 'point-cloud' })
 
     const result = await call('set_render_style', { room, style: 'ribbon' })
 

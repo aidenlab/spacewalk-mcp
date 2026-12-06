@@ -88,7 +88,7 @@ describe('a Room left unused for a day', () => {
     const expired = { ok: false, reason: 'room-expired' }
     expect(await room.read()).toMatchObject(expired)
     expect(await room.propose({ type: 'adjust-background', direction: 'darker' })).toMatchObject(expired)
-    expect(await room.recordKind(1, 'trace')).toMatchObject(expired)
+    expect(await room.learn(1, { kind: 'trace' })).toMatchObject(expired)
   })
 
   it('tells its Viewers it has expired, and lets them go', async () => {
@@ -311,7 +311,7 @@ describe('choosing a render style', () => {
     const room = freshRoom()
     await room.open()
     await room.propose({ type: 'load-ensemble', url })
-    await room.recordKind(1, 'point-cloud')
+    await room.learn(1, { kind: 'point-cloud' })
     const result = await room.propose({ type: 'set-render-style', style: 'ribbon' })
     expect(result).toMatchObject({
       ok: false,
@@ -336,7 +336,7 @@ describe('choosing a render style', () => {
     const room = freshRoom()
     await room.open()
     await room.propose({ type: 'load-ensemble', url })
-    await room.recordKind(1, 'trace')
+    await room.learn(1, { kind: 'trace' })
     const result = await room.propose({ type: 'set-render-style', style: 'ribbon' })
     expect(result).toMatchObject({ ok: true, state: { renderStyle: 'ribbon' } })
   })
@@ -349,7 +349,7 @@ describe('recording the kind a Viewer reports', () => {
     await room.open()
     await room.propose({ type: 'load-ensemble', url: 'https://example.com/a.sw' })
     await room.propose({ type: 'select-trace', key: '4' })
-    await room.recordKind(2, 'point-cloud')
+    await room.learn(2, { kind: 'point-cloud' })
     expect(await room.read()).toMatchObject({
       version: 2,
       state: { ensemble: { url: 'https://example.com/a.sw', kind: 'point-cloud' } },
@@ -361,7 +361,7 @@ describe('recording the kind a Viewer reports', () => {
     await room.open()
     await room.propose({ type: 'load-ensemble', url: 'https://example.com/a.sw' })
     await room.propose({ type: 'load-ensemble', url: 'https://example.com/b.sw' })
-    await room.recordKind(1, 'point-cloud')
+    await room.learn(1, { kind: 'point-cloud' })
     expect(await room.read()).toMatchObject({ state: { ensemble: { kind: null } } })
   })
 
@@ -370,16 +370,16 @@ describe('recording the kind a Viewer reports', () => {
     await room.open()
     await room.propose({ type: 'load-ensemble', url: 'https://example.com/a.sw' })
     await room.propose({ type: 'load-ensemble', url: 'https://example.com/a.sw' })
-    await room.recordKind(1, 'point-cloud')
+    await room.learn(1, { kind: 'point-cloud' })
     expect(await room.read()).toMatchObject({ state: { ensemble: { kind: null } } })
   })
 
   it('is ignored when nothing is loaded, or for a version the Room has not reached', async () => {
     const room = freshRoom()
     await room.open()
-    await room.recordKind(0, 'trace')
+    await room.learn(0, { kind: 'trace' })
     await room.propose({ type: 'load-ensemble', url: 'https://example.com/a.sw' })
-    await room.recordKind(7, 'trace')
+    await room.learn(7, { kind: 'trace' })
     expect(await room.read()).toMatchObject({ state: { ensemble: { kind: null } } })
   })
 })

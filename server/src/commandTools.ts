@@ -45,7 +45,7 @@ export const COMMAND_TOOLS: CommandTool[] = [
     name: 'load_ensemble',
     title: 'Load an ensemble',
     description:
-      `Load an ensemble into Spacewalk from the URL of its .sw or .cndb file. ${ENSEMBLE_POINTER} It opens at its default ensemble group and trace. Use list_example_ensembles for URLs of ensembles to try. A .cndb file is a simulated ensemble, such as ENCODE's 3D chromatin models; for an ENCODE file pass its public S3 URL (https://encode-public.s3.amazonaws.com/…), not its encodeproject.org download link. Spacewalk opens a .cndb on hg38.`,
+      `Load an ensemble into Spacewalk from the URL of its .sw or .cndb file. ${ENSEMBLE_POINTER} It opens at its default ensemble group and trace; once a Viewer has drawn it, the viewer state names that group (groupKey) and the reply lists every group key the ensemble holds. Use list_example_ensembles for URLs of ensembles to try. A .cndb file is a simulated ensemble, such as ENCODE's 3D chromatin models; for an ENCODE file pass its public S3 URL (https://encode-public.s3.amazonaws.com/…), not its encodeproject.org download link. Spacewalk opens a .cndb on hg38.`,
     inputSchema: { url: z.url().describe('The URL of the .sw or .cndb file.') },
     proposal: ({ url }) => ({ type: 'load-ensemble', url: url as string }),
   },
@@ -53,7 +53,7 @@ export const COMMAND_TOOLS: CommandTool[] = [
     name: 'select_ensemble_group',
     title: 'Select an ensemble group',
     description:
-      'Make one ensemble group of the loaded ensemble current, by its key. An ensemble group is a named subset of the traces in the file; in a .cndb file it is one chain, keyed like replica3_chr7. One is current at a time. Spacewalk shows the group at its default trace.',
+      'Make one ensemble group of the loaded ensemble current, by its key. An ensemble group is a named subset of the traces in the file; in a .cndb file it is one chain, keyed like replica3_chr7. One is current at a time. Spacewalk shows the group at its default trace. The group keys are listed in the replies of load_ensemble and read_viewer_state once a Viewer has drawn the ensemble; from then on a key the ensemble does not hold is refused.',
     inputSchema: { key: z.string().min(1).describe('The key of the ensemble group.') },
     proposal: ({ key }) => ({ type: 'select-ensemble-group', key: key as string }),
   },

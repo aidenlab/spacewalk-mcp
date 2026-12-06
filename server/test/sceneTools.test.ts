@@ -420,6 +420,19 @@ describe('get_shareable_url', () => {
     expect(block).not.toHaveProperty('cameraLightingRig')
   })
 
+  it('writes the group a Viewer named after drawing the load, and never the group keys', async () => {
+    const room = await openRoom()
+    const stub = env.ROOM.getByName(room)
+    await stub.propose({ type: 'load-ensemble', url: ENSEMBLE_URL })
+    await stub.learn(1, { kind: 'trace', groupKey: 'replica0_chr1', groupKeys: ['replica0_chr1', 'replica0_chr2'] })
+
+    const { session } = shareableUrlIn(text(await call('get_shareable_url', { room }, shortenerDown)))
+
+    const block = (await readSessionString(session)) as Record<string, unknown>
+    expect(block).toMatchObject({ ensembleGroupKey: 'replica0_chr1' })
+    expect(JSON.stringify(block)).not.toContain('replica0_chr2')
+  })
+
   it('is shortened as the full app does, asking from the viewer page\'s origin', async () => {
     const room = await openRoom()
     await env.ROOM.getByName(room).propose({ type: 'load-ensemble', url: ENSEMBLE_URL })
@@ -591,12 +604,12 @@ describe('load_session', () => {
     const room = await openRoom()
     const stub = env.ROOM.getByName(room)
     await stub.propose({ type: 'load-ensemble', url: 'https://example.org/before.sw' })
-    await stub.recordKind(1, 'point-cloud')
+    await stub.learn(1, { kind: 'point-cloud' })
 
     await call('load_session', { room, session: BLOCK_FROM_SPACEWALK })
     expect(await stateOf(room)).toMatchObject({ ensemble: { kind: null } })
 
-    await stub.recordKind(2, 'trace')
+    await stub.learn(2, { kind: 'trace' })
     expect(await stateOf(room)).toMatchObject({ ensemble: { kind: 'trace' } })
   })
 

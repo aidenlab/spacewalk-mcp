@@ -24,10 +24,14 @@ import {
   type ViewerState,
 } from './protocol.ts'
 
-/** How the Viewer's attempt to draw a version went, and the kind of ensemble it shows. */
+/** How the Viewer's attempt to draw a version went, and what it learned of the ensemble it shows. */
 export interface Drawing {
   /** The ensemble's kind, once the Viewer knows it; null when it does not, or nothing is loaded. */
   kind: EnsembleKind | null
+  /** The key of the current ensemble group the Viewer shows; null or absent when it has none. */
+  groupKey?: string | null
+  /** Every group key the ensemble holds; null or absent when the Viewer has no ensemble. */
+  groupKeys?: string[] | null
   /** Why the Viewer could not draw the version; absent when it was drawn. */
   failure?: string
 }
@@ -240,6 +244,8 @@ export function attachRemote(options: AttachOptions): Remote {
       type: 'realized',
       version,
       kind: drawn.kind,
+      groupKey: drawn.groupKey ?? null,
+      groupKeys: drawn.groupKeys ?? null,
       result:
         drawn.failure === undefined
           ? { outcome: 'drawn' }

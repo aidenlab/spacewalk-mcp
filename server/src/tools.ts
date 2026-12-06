@@ -228,7 +228,7 @@ export function registerTools(
     {
       title: 'Read the viewer state',
       description:
-        'Read what Spacewalk shows now, without changing it: the viewer state, how many Viewers are connected, and what changed since your last reply that you did not cause. An error only when the Room is unknown or expired.',
+        'Read what Spacewalk shows now, without changing it: the viewer state, how many Viewers are connected, what changed since your last reply that you did not cause, and, with an ensemble loaded, its group keys once a Viewer has reported them (pass one to select_ensemble_group). The viewer state names the current ensemble group (groupKey) once a Viewer has drawn the load. An error only when the Room is unknown or expired.',
       inputSchema: { room: ROOM_ARGUMENT },
     },
     async ({ room }) => {

@@ -5,7 +5,6 @@ import {
   ViewerMessage,
   isSamePlace,
   type Camera,
-  type EnsembleKind,
   type ErrorCode,
   type Place,
   type PlacedCamera,
@@ -16,7 +15,7 @@ import {
   type StateMessage,
   type ViewerState,
 } from '@aidenlab/spacewalk-remote/protocol'
-import { apply, emptyViewerState, withKind } from './viewerState.ts'
+import { apply, emptyViewerState, withLearned, type Learned } from './viewerState.ts'
 
 /** A Room unused for this long expires. */
 const IDLE_LIFETIME_MS = 24 * 60 * 60 * 1000
@@ -81,6 +80,8 @@ export interface Look extends Versioned {
   viewers: number
   /** The latest version a Viewer has realized, if any has. */
   realized: Realized | null
+  /** Every group key the loaded ensemble holds, once a Viewer has reported them (ADR 0007). */
+  groupKeys: string[] | null
   /** What the model did not cause since its last look, oldest first. */
   news: News[]
 }
@@ -106,6 +107,12 @@ interface Current extends Versioned {
   loadedCamera: Camera | null
 }
 
+/** The group keys of an ensemble, as a Viewer reported them, and the load they are of. */
+interface GroupKeys {
+  loadedAt: number
+  keys: string[]
+}
+
 /** What a Viewer shows when its Room has expired. */
 const EXPIRED_MESSAGE = 'This Room has expired.'
 
@@ -129,12 +136,13 @@ interface Attachment {
   highlightPlace?: Place | null
 }
 
-// Storage keys. A live Room holds CURRENT, and REALIZED and FAILURES once Viewers report, and
-// NEWS until the model looks; an expired one holds only EXPIRED, its last version.
+// Storage keys. A live Room holds CURRENT, and REALIZED, FAILURES and GROUP_KEYS once Viewers
+// report, and NEWS until the model looks; an expired one holds only EXPIRED, its last version.
 const CURRENT = 'current'
 const REALIZED = 'realized'
 const FAILURES = 'failures'
 const NEWS = 'news'
+const GROUP_KEYS = 'groupKeys'
 const EXPIRED = 'expired'
 
 /** The most failures, and the most news, a Room keeps; older ones are dropped. */
@@ -191,7 +199,7 @@ export class Room extends DurableObject<Env> {
       const message = `Malformed proposal: ${parsed.error.message}`
       return { ok: false, reason: 'refused', message }
     }
-    const result = apply(current.state, parsed.data)
+    const result = apply(current.state, parsed.data, await this.groupKeys(current))
     if (!result.ok) return { ok: false, reason: 'refused', message: result.refusal }
     const version = current.version + 1
     const next: Current = { version, state: result.state, ...afterLoad(current, parsed.data, version) }
@@ -202,12 +210,13 @@ export class Room extends DurableObject<Env> {
   }
 
   /**
-   * Record the kind of ensemble a Viewer drew at `version`, from its realized report. It counts
-   * only if that version shows the ensemble loaded now: a report on an earlier load, even of the
-   * same URL, changes nothing. Not a proposal, so no new version: the Viewer has already drawn
-   * this one, and a new one would only ask it to draw the same thing again.
+   * Record what a Viewer learned of the ensemble it drew at `version`, from its realized report:
+   * its kind and current ensemble group go into the viewer state, its group keys beside it
+   * (ADR 0007). It counts only if that version shows the ensemble loaded now: a report on an
+   * earlier load, even of the same URL, changes nothing. Not a proposal, so no new version: the
+   * Viewer has already drawn this one, and a new one would only ask it to draw the same thing again.
    */
-  async recordKind(version: number, kind: EnsembleKind): Promise<Result> {
+  async learn(version: number, learned: Learned & { groupKeys?: string[] | null }): Promise<Result> {
     const current = await this.live()
     if (!current.ok) return current
     await this.touch()
@@ -216,7 +225,10 @@ export class Room extends DurableObject<Env> {
     if (loadedAt === null || version < loadedAt || version > current.version) {
       return versioned(current)
     }
-    const next: Current = { ...current, state: withKind(current.state, kind) }
+    if (learned.groupKeys) {
+      await this.ctx.storage.put(GROUP_KEYS, { loadedAt, keys: learned.groupKeys } satisfies GroupKeys)
+    }
+    const next: Current = { ...current, state: withLearned(current.state, learned) }
     await this.ctx.storage.put(CURRENT, next)
     return versioned(next)
   }
@@ -441,10 +453,10 @@ export class Room extends DurableObject<Env> {
   /**
    * A Viewer's realized report. The first report of a version wins, and stands for every version
    * before it; a later one, or one on an older version, changes nothing. A failure is kept
-   * whichever Viewer reports it, as is the ensemble's kind. A report on a version the Room has
+   * whichever Viewer reports it, as is what it learned of the ensemble. A report on a version the Room has
    * not reached is ignored.
    */
-  private async realize({ version, kind, result }: RealizedMessage) {
+  private async realize({ version, kind, groupKey, groupKeys, result }: RealizedMessage) {
     const current = await this.live()
     if (!current.ok || version > current.version) return
 
@@ -465,8 +477,7 @@ export class Room extends DurableObject<Env> {
       await this.ctx.storage.put(FAILURES, failures.slice(-FAILURES_KEPT))
       await this.tell({ type: 'failure', version, reason: result.reason })
     }
-    if (kind !== null) await this.recordKind(version, kind)
-    else await this.touch()
+    await this.learn(version, { kind, groupKey, groupKeys })
   }
 
   /**
@@ -536,7 +547,8 @@ export class Room extends DurableObject<Env> {
     await this.ctx.storage.delete(NEWS)
     const { version, state } = current
     const realized = await this.latestRealized()
-    return { ok: true, version, state, viewers: this.viewers().length, realized, news }
+    const groupKeys = await this.groupKeys(current)
+    return { ok: true, version, state, viewers: this.viewers().length, realized, groupKeys, news }
   }
 
   /**
@@ -559,6 +571,12 @@ export class Room extends DurableObject<Env> {
 
   private async latestRealized(): Promise<Realized | null> {
     return (await this.ctx.storage.get<Realized>(REALIZED)) ?? null
+  }
+
+  /** The group keys of the ensemble loaded now, if a Viewer has reported them; a load forgets them. */
+  private async groupKeys({ loadedAt }: Current): Promise<string[] | null> {
+    const stored = await this.ctx.storage.get<GroupKeys>(GROUP_KEYS)
+    return stored !== undefined && stored.loadedAt === loadedAt ? stored.keys : null
   }
 
   private async news(): Promise<News[]> {
