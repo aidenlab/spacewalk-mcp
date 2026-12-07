@@ -8,7 +8,7 @@
     "typecheck": "tsc"
   },
   "devDependencies": {
-    "@types/node": "^24.0.0",
-    "playwright": "^1.64.0"
+    "@types/node": "^24.19.4",
+    "playwright": "^1.65.2"
   }
 }
