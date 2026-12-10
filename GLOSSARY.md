@@ -47,7 +47,7 @@ How the 3D structure is drawn, as distinct from the furniture around it: ball an
 _Avoid_: render settings, viewer settings (those are the furniture)
 
 **Track coloring**:
-The beads colored by one genome track instead of the color ramp. The viewer state names the track file and its name. Each Viewer fetches and reads the file itself, so no features pass between viewers. Setting another track replaces the first. Track coloring ends when it is cleared, when another ensemble loads, or when someone picks a color ramp.
+The beads colored by one genome track instead of the color ramp. The viewer state names the track file and its name. Each Viewer fetches and reads the file itself, so no features pass between viewers. Setting another track replaces the first. Track coloring ends when it is cleared, when another ensemble loads, or when someone picks a color ramp. It is part of the structure appearance, so a session carries it.
 _Avoid_: color by track, track colors
 
 **Current ensemble group**:

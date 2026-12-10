@@ -104,7 +104,7 @@ export const COMMAND_TOOLS: CommandTool[] = [
   },
   {
     name: 'set_track_coloring',
-    title: 'Color the structure by a track',
+    title: 'Set track coloring',
     description:
       'Color the beads of the loaded ensemble by a genome track: each bead takes the color of the track\'s features over its genomic extent. Give the URL of the track file and the name it goes by; Spacewalk fetches and reads the file itself. Track coloring holds one track, so this replaces any track already set. It ends when another ensemble loads or a color ramp is picked; clear_track_coloring ends it too. The viewer state holds it as trackColoring in structureAppearance. If the Viewer cannot draw it (the file cannot be fetched, or is not a track it reads), the reply says why and track coloring stays set until cleared.',
     inputSchema: {
@@ -115,7 +115,7 @@ export const COMMAND_TOOLS: CommandTool[] = [
   },
   {
     name: 'clear_track_coloring',
-    title: 'Stop coloring the structure by a track',
+    title: 'Clear track coloring',
     description: 'End track coloring: the beads go back to the color ramp.',
     inputSchema: {},
     proposal: () => ({ type: 'clear-track-coloring' }),

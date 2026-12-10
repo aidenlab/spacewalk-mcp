@@ -62,7 +62,7 @@ export const RADIUS_LADDER_LENGTH = 11
 const RadiusIndex = z.int().min(0).max(RADIUS_LADDER_LENGTH - 1)
 
 /**
- * Track coloring: the beads shaded by one genome track. It names the track file, which a Viewer
+ * Track coloring: the beads colored by one genome track. It names the track file, which a Viewer
  * fetches and reads itself (spacewalk ADR 0001), and the name it goes by.
  */
 export const TrackColoring = z.object({ url: z.string().min(1), name: z.string().min(1) })
@@ -81,8 +81,8 @@ export const StructureAppearance = z.object({
   pointOpacity: z.number().positive().max(1),
   colorRamp: z.string().min(1),
   isCircular: z.boolean(),
-  // Null when the beads take the color ramp. Left out, as a Room stored before it, or a Viewer
-  // that predates it, leaves it, it is null; an older Viewer drops it unread.
+  // Null when the beads take the color ramp. A state without it reads as null. An older Viewer
+  // drops it unread.
   trackColoring: TrackColoring.nullable().default(null),
 })
 export type StructureAppearance = z.infer<typeof StructureAppearance>
