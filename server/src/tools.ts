@@ -317,7 +317,7 @@ export function registerTools(
     {
       title: 'Load a session',
       description:
-        'Load a Spacewalk session into the Room: what it shows, from a shareable URL of the full Spacewalk app or of this viewer, or from a bare session string. Only the Spacewalk part is read; the reply says what was ignored, such as IGV tracks and the Hi-C map. A URL that merely points at a session file to fetch is refused. To load a .sw or .cndb file, use load_ensemble.',
+        'Load a Spacewalk session into the Room: what it shows, from a shareable URL of the full Spacewalk app or of this viewer, or from a bare session string. Only the Spacewalk part is loaded. A full-app session colored by a checked IGV track keeps that track coloring when the track is plain-text BED or bedGraph; the reply says what it was colored from, or why not. The IGV tracks and the Hi-C map are not loaded into igv or Juicebox; the reply lists the IGV tracks by name and URL, to load into igv if the user wants them. A URL that merely points at a session file to fetch is refused. To load a .sw or .cndb file, use load_ensemble.',
       inputSchema: {
         session: z.string().min(1).describe('A shareable URL, or a session string (blob:…).'),
         room: ROOM_ARGUMENT,

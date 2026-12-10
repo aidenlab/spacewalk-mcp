@@ -16,6 +16,7 @@ import {
   type ViewerState,
 } from '@aidenlab/spacewalk-remote/protocol'
 import { z } from 'zod'
+import { listIgvTracks, readIgvTrackColoring } from './igvTrackColoring.ts'
 import { emptyViewerState } from './viewerState.ts'
 
 /** The network, as the tools reach for it. */
@@ -143,7 +144,8 @@ const NO_SESSION =
 
 /**
  * Read what load_session is given: a shareable URL from either app, short or long, or a bare session
- * string. Only the Spacewalk block is read. A short URL is the one thing fetched, and only for where
+ * string. The Spacewalk block is loaded; the IGV part is read only for the track coloring the block
+ * points into, and for its tracks to list. A short URL is the one thing fetched, and only for where
  * it leads; a session is never fetched from a URL.
  */
 export async function readSession(given: string, fetch: Fetch): Promise<ReadSession> {
@@ -165,7 +167,7 @@ export async function readSession(given: string, fetch: Fetch): Promise<ReadSess
   return readParts({
     session,
     settings: parameters.get('viewerSettings'),
-    hasIgv: parameters.has('sessionURL'),
+    igv: parameters.get('sessionURL'),
     hasHicMap: parameters.has('session'),
   })
 }
@@ -216,11 +218,12 @@ function launchParameters(url: string): Map<string, string> {
 interface SessionParts {
   session: string
   settings?: string
-  hasIgv?: boolean
+  /** The IGV part of a launch URL: a session string, or a URL to a session file, unread. */
+  igv?: string
   hasHicMap?: boolean
 }
 
-async function readParts({ session, settings, hasIgv, hasHicMap }: SessionParts): Promise<ReadSession> {
+async function readParts({ session, settings, igv, hasHicMap }: SessionParts): Promise<ReadSession> {
   if (isWebUrl(session)) {
     return { ok: false, message: `Spacewalk does not fetch a session from a URL: ${session}. Ask the user for a shareable URL or a session string.` }
   }
@@ -238,8 +241,18 @@ async function readParts({ session, settings, hasIgv, hasHicMap }: SessionParts)
   if (!z.url().safeParse(block.url).success) return { ok: false, message: 'That session names no ensemble.' }
 
   const { patch, note } = await readViewerSettings(settings)
+  const structureAppearance = readStructureAppearance(asRecord(block.structureAppearance))
+  // The full app's track coloring is a pointer into the IGV part; a block of the Room's own holds it.
+  const igvSession = whole ? record.igv : await readIgvPart(igv)
+  const fromIgv = readIgvTrackColoring(block.igvPanelState, igvSession)
+  structureAppearance.trackColoring ??= fromIgv.trackColoring
   const notes = [
-    ignored(hasIgv || (whole && 'igv' in record), hasHicMap || (whole && 'juicebox' in record)),
+    ...fromIgv.notes,
+    ignored(
+      igv !== undefined || (whole && 'igv' in record),
+      hasHicMap || (whole && 'juicebox' in record),
+      listIgvTracks(igvSession),
+    ),
     note,
   ].filter((line) => line !== null)
   return {
@@ -253,10 +266,24 @@ async function readParts({ session, settings, hasIgv, hasHicMap }: SessionParts)
         traceKey: typeof block.traceKey === 'string' ? block.traceKey : null,
       },
       renderStyle: readRenderStyle(block.renderStyle),
-      structureAppearance: readStructureAppearance(asRecord(block.structureAppearance)),
+      structureAppearance,
       viewerSettings: patch,
       camera: readCamera(block.cameraLightingRig),
     },
+  }
+}
+
+/**
+ * The IGV part of a launch URL, read as the Spacewalk block is; undefined when there is none, or it
+ * is a URL to fetch, or it cannot be read. It is never fetched.
+ */
+async function readIgvPart(igv: string | undefined): Promise<unknown> {
+  if (igv === undefined || isWebUrl(igv)) return undefined
+  try {
+    return await readSessionString(igv)
+  } catch (error) {
+    console.warn('[mcp] reading the IGV part of a session failed:', error)
+    return undefined
   }
 }
 
@@ -268,10 +295,14 @@ function asRecord(value: unknown): Record<string, unknown> {
 }
 const NOTHING: Record<string, unknown> = {}
 
-/** What the Spacewalk block left behind, for the model to tell the user. */
-function ignored(igv: boolean | undefined, hicMap: boolean | undefined): string | null {
-  if (igv && hicMap) return 'IGV tracks and the Hi-C map in this session were not loaded.'
-  if (igv) return 'The IGV tracks in this session were not loaded.'
+/**
+ * What the Spacewalk block left behind, for the model to tell the user. A tool changes only its own
+ * viewer, so the IGV tracks are listed, for the model to load into igv if the user wants them.
+ */
+function ignored(igv: boolean | undefined, hicMap: boolean | undefined, igvTracks: string[]): string | null {
+  const listed = igvTracks.length > 0 ? `: ${igvTracks.join(', ')}` : ''
+  if (igv && hicMap) return `The Hi-C map and the IGV tracks in this session were not loaded${listed}.`
+  if (igv) return `The IGV tracks in this session were not loaded${listed}.`
   if (hicMap) return 'The Hi-C map in this session was not loaded.'
   return null
 }
