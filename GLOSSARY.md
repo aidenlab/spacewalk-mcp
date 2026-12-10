@@ -43,8 +43,12 @@ The Room's one versioned record of what its Viewers show: the loaded ensemble an
 _Avoid_: state document, session, model state
 
 **Structure appearance**:
-How the 3D structure is drawn, as distinct from the furniture around it: ball and stick radius steps, whether sticks show, point size and transparency, color ramp, circular genome. Shared by everyone in the Room.
+How the 3D structure is drawn, as distinct from the furniture around it: ball and stick radius steps, whether sticks show, point size and transparency, color ramp, circular genome, track coloring. Shared by everyone in the Room.
 _Avoid_: render settings, viewer settings (those are the furniture)
+
+**Track coloring**:
+The beads colored by one genome track instead of the color ramp. The viewer state names the track file and its name. Each Viewer fetches and reads the file itself, so no features pass between viewers. Setting another track replaces the first. Track coloring ends when it is cleared, when another ensemble loads, or when someone picks a color ramp. It is part of the structure appearance, so a session carries it.
+_Avoid_: color by track, track colors
 
 **Current ensemble group**:
 The ensemble group the Viewers show, one at a time. Right after a load it is the default ensemble group, unnamed. Once a Viewer has drawn the load, the viewer state names it. The model learns which chromosome it is on from this group, but the Room has no locus of its own.

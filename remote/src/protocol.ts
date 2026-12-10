@@ -16,6 +16,9 @@ import { z } from 'zod'
  *
  * The ensemble groups in a realized report came in at 2 without a bump too: they are optional, and
  * an older Room drops fields it does not know.
+ *
+ * Track coloring came in at 2 without a bump as well. An older Viewer drops `trackColoring` from a
+ * state it reads. A state without it reads as none.
  */
 export const PROTOCOL_VERSION = 2
 
@@ -59,6 +62,13 @@ export const RADIUS_LADDER_LENGTH = 11
 const RadiusIndex = z.int().min(0).max(RADIUS_LADDER_LENGTH - 1)
 
 /**
+ * Track coloring: the beads colored by one genome track. It names the track file, which a Viewer
+ * fetches and reads itself (spacewalk ADR 0001), and the name it goes by.
+ */
+export const TrackColoring = z.object({ url: z.string().min(1), name: z.string().min(1) })
+export type TrackColoring = z.infer<typeof TrackColoring>
+
+/**
  * Structure appearance: how the 3D structure is drawn. The fields and their meaning are those of
  * the `structureAppearance` block of a Spacewalk session (spacewalk
  * `development-notes/spacewalk-mcp/session-format.md`).
@@ -71,8 +81,17 @@ export const StructureAppearance = z.object({
   pointOpacity: z.number().positive().max(1),
   colorRamp: z.string().min(1),
   isCircular: z.boolean(),
+  // Null when the beads take the color ramp. A state without it reads as null. An older Viewer
+  // drops it unread.
+  trackColoring: TrackColoring.nullable().default(null),
 })
 export type StructureAppearance = z.infer<typeof StructureAppearance>
+
+/**
+ * Some of the structure appearance. Track coloring is no part of it: it has proposals of its own.
+ */
+export const StructureAppearancePatch = StructureAppearance.omit({ trackColoring: true }).partial()
+export type StructureAppearancePatch = z.infer<typeof StructureAppearancePatch>
 
 /**
  * Viewer settings: the furniture around the structure, in the record Spacewalk's
@@ -152,10 +171,13 @@ export const Proposal = z.discriminatedUnion('type', [
   z.object({ type: z.literal('step-stick-radius'), direction: RadiusDirection }),
   z.object({
     type: z.literal('set-structure-appearance'),
-    patch: StructureAppearance.partial(),
+    patch: StructureAppearancePatch,
   }),
   z.object({ type: z.literal('set-viewer-settings'), patch: ViewerSettingsPatch }),
   z.object({ type: z.literal('adjust-background'), direction: BackgroundDirection }),
+  // Track coloring holds one track: setting another replaces it.
+  TrackColoring.extend({ type: z.literal('set-track-coloring') }),
+  z.object({ type: z.literal('clear-track-coloring') }),
   // A session, whole: one proposal, so that a Viewer draws it once. Viewer settings are only those
   // the session carries, beside it (ADR 0002).
   z.object({

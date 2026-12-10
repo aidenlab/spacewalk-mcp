@@ -35,6 +35,11 @@ describe('the changes the model did not cause', () => {
     [{ type: 'step-stick-radius', direction: 'down' }, 'made the sticks thinner'],
     [{ type: 'adjust-background', direction: 'darker' }, 'made the background darker'],
     [
+      { type: 'set-track-coloring', url: 'https://example.com/genes.bed', name: 'Genes' },
+      'colored the structure by the track Genes',
+    ],
+    [{ type: 'clear-track-coloring' }, 'cleared the track coloring'],
+    [
       {
         type: 'load-session',
         ensemble: { url: 'https://example.com/a.sw', groupKey: null, traceKey: null },

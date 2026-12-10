@@ -32,6 +32,8 @@ The script adds `room` to the arguments itself. It prints the reply, and exits 1
 | Make the balls bigger | `node scripts/dev-check.mjs 2NNGYETVZD step_ball_radius '{"direction":"up"}'` (or `down`) |
 | Make the sticks thicker | `node scripts/dev-check.mjs 2NNGYETVZD step_stick_radius '{"direction":"up"}'` (or `down`) |
 | Darken the background | `node scripts/dev-check.mjs 2NNGYETVZD adjust_background '{"direction":"darker"}'` (or `lighter`) |
+| Color the structure by a track | `node scripts/dev-check.mjs 2NNGYETVZD set_track_coloring '{"url":"https://example.org/genes.bed","name":"Genes"}'` |
+| Stop coloring by a track | `node scripts/dev-check.mjs 2NNGYETVZD clear_track_coloring` |
 | Reset the camera | `node scripts/dev-check.mjs 2NNGYETVZD reset_camera` |
 | Get a shareable URL | `node scripts/dev-check.mjs 2NNGYETVZD get_shareable_url` |
 | Get the Room link again | `node scripts/dev-check.mjs 2NNGYETVZD open_viewer` |

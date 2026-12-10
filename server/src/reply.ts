@@ -7,7 +7,8 @@ import type {
   Color,
   Proposal,
   SceneFixture,
-  StructureAppearance,
+  StructureAppearancePatch,
+  TrackColoring,
   ViewerState,
 } from '@aidenlab/spacewalk-remote/protocol'
 import type { Look, News, Realized, Settled } from './room.ts'
@@ -33,7 +34,7 @@ export function lookReply({ version, state, viewers, realized, groupKeys, news }
   ]
   // How a change the reply gave up on came out, once a Viewer caught up.
   if (realized) lines.push(`A Viewer has realized up to version ${realized.version}, ${phraseResult(realized)}.`)
-  if (state.ensemble) lines.push(phraseGroupKeys(groupKeys))
+  if (state.ensemble) lines.push(phraseGroupKeys(groupKeys), phraseTrackColoring(state.structureAppearance.trackColoring))
   return `${lines.join('\n')}\n\nViewer state (version ${version}):\n${JSON.stringify(asTold(state), null, 2)}`
 }
 
@@ -58,6 +59,12 @@ function phraseGroupKeys(groupKeys: string[] | null): string {
     return 'The ensemble group keys are not yet known: a Viewer reports them once it has drawn the load.'
   }
   return `The ensemble's group keys (${groupKeys.length}): ${groupKeys.join(', ')}.`
+}
+
+/** The track the beads are colored by, or that none is set. */
+function phraseTrackColoring(trackColoring: TrackColoring | null): string {
+  if (trackColoring === null) return 'Track coloring: none is set; the beads take the color ramp.'
+  return `Track coloring: the beads are colored by the track ${trackColoring.name} (${trackColoring.url}).`
 }
 
 function phraseResult({ result }: Realized): string {
@@ -131,7 +138,7 @@ function phraseProposal(proposal: Proposal): string[] {
     case 'step-stick-radius':
       return [`made the sticks ${proposal.direction === 'up' ? 'thicker' : 'thinner'}`]
     case 'set-structure-appearance':
-      return (Object.keys(proposal.patch) as (keyof StructureAppearance)[]).map((key) =>
+      return (Object.keys(proposal.patch) as (keyof StructureAppearancePatch)[]).map((key) =>
         phraseAppearance(key, proposal.patch),
       )
     case 'set-viewer-settings': {
@@ -145,6 +152,10 @@ function phraseProposal(proposal: Proposal): string[] {
     }
     case 'adjust-background':
       return [`made the background ${proposal.direction}`]
+    case 'set-track-coloring':
+      return [`colored the structure by the track ${proposal.name}`]
+    case 'clear-track-coloring':
+      return ['cleared the track coloring']
     case 'load-session':
       return [`loaded a session of the ensemble ${proposal.ensemble.url}`]
     default:
@@ -154,7 +165,7 @@ function phraseProposal(proposal: Proposal): string[] {
 }
 
 /** One field of a structure appearance patch. */
-function phraseAppearance(key: keyof StructureAppearance, patch: Partial<StructureAppearance>): string {
+function phraseAppearance(key: keyof StructureAppearancePatch, patch: StructureAppearancePatch): string {
   switch (key) {
     case 'ballRadiusIndex':
       return `set the ball radius to step ${patch.ballRadiusIndex}`

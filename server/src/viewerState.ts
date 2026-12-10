@@ -9,6 +9,7 @@ import {
   type EnsembleKind,
   type Proposal,
   type RadiusDirection,
+  type TrackColoring,
   type ViewerSettings,
   type ViewerSettingsPatch,
   type ViewerState,
@@ -30,6 +31,7 @@ export function emptyViewerState(): ViewerState {
       pointOpacity: 0.375,
       colorRamp: 'peter_kovesi_rainbow_bgyr_35_85_c72_n256',
       isCircular: false,
+      trackColoring: null,
     },
     viewerSettings: {
       background: { r: 1, g: 1, b: 1 },
@@ -52,10 +54,10 @@ export function apply(state: ViewerState, proposal: Proposal, groupKeys: string[
   const ensemble = state.ensemble
   switch (proposal.type) {
     case 'load-ensemble':
-      return applied({
-        ...state,
-        ensemble: { url: proposal.url, groupKey: null, traceKey: null, kind: null },
-      })
+      // Track coloring ends when another ensemble loads.
+      return applied(
+        withTrackColoring({ ...state, ensemble: { url: proposal.url, groupKey: null, traceKey: null, kind: null } }, null),
+      )
     case 'select-ensemble-group':
       if (!ensemble) return refused(NO_ENSEMBLE)
       if (groupKeys && !groupKeys.includes(proposal.key)) return refused(noSuchGroup(proposal.key, groupKeys))
@@ -79,11 +81,19 @@ export function apply(state: ViewerState, proposal: Proposal, groupKeys: string[
       const rung = stepRung(appearance[key], proposal.direction)
       return applied({ ...state, structureAppearance: { ...appearance, [key]: rung } })
     }
-    case 'set-structure-appearance':
+    case 'set-structure-appearance': {
+      // Whoever picks a color ramp wants to see it, so it ends track coloring.
+      const trackColoring = proposal.patch.colorRamp === undefined ? state.structureAppearance.trackColoring : null
       return applied({
         ...state,
-        structureAppearance: { ...state.structureAppearance, ...proposal.patch },
+        structureAppearance: { ...state.structureAppearance, ...proposal.patch, trackColoring },
       })
+    }
+    case 'set-track-coloring':
+      if (!ensemble) return refused(NO_ENSEMBLE)
+      return applied(withTrackColoring(state, { url: proposal.url, name: proposal.name }))
+    case 'clear-track-coloring':
+      return applied(withTrackColoring(state, null))
     case 'set-viewer-settings':
       return applied({ ...state, viewerSettings: patched(state.viewerSettings, proposal.patch) })
     case 'adjust-background': {
@@ -134,6 +144,18 @@ function patched(settings: ViewerSettings, patch: ViewerSettingsPatch): ViewerSe
     groundPlane: { ...settings.groundPlane, ...patch.groundPlane },
     referenceRuler: { ...settings.referenceRuler, ...patch.referenceRuler },
   }
+}
+
+/**
+ * A viewer state as a Room stored it, with what was added since filled in: track coloring, none.
+ */
+export function fromStorage(state: ViewerState): ViewerState {
+  return state.structureAppearance.trackColoring === undefined ? withTrackColoring(state, null) : state
+}
+
+/** The viewer state with its beads colored by `trackColoring`, or by the color ramp for null. */
+function withTrackColoring(state: ViewerState, trackColoring: TrackColoring | null): ViewerState {
+  return { ...state, structureAppearance: { ...state.structureAppearance, trackColoring } }
 }
 
 /** What a Viewer reports of the ensemble it drew; null or absent when it does not know. */

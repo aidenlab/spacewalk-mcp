@@ -71,6 +71,7 @@ export const STATE: ViewerState = {
     pointOpacity: 1,
     colorRamp: 'spectral',
     isCircular: false,
+    trackColoring: null,
   },
   viewerSettings: {
     background: { r: 1, g: 1, b: 1 },
