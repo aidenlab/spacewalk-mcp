@@ -194,6 +194,60 @@ describe('colors read back to the model', () => {
   })
 })
 
+describe('track coloring', () => {
+  const GENES = { url: 'https://example.org/genes.bed', name: 'Genes' }
+
+  async function withEnsemble() {
+    const room = await openRoom()
+    await env.ROOM.getByName(room).propose({ type: 'load-ensemble', url: 'https://example.org/ensemble.sw' })
+    return room
+  }
+
+  it('is set by set_track_coloring, which read_viewer_state then names', async () => {
+    const room = await withEnsemble()
+
+    const reply = text(await call('set_track_coloring', { room, ...GENES }))
+
+    expect(reply).toMatch(/Version 2\./)
+    expect((await stateOf(room)).structureAppearance.trackColoring).toEqual(GENES)
+    expect(text(await call('read_viewer_state', { room }))).toContain(
+      'Track coloring: the beads are colored by the track Genes (https://example.org/genes.bed).',
+    )
+  })
+
+  it('is cleared by clear_track_coloring, and read_viewer_state says none is set', async () => {
+    const room = await withEnsemble()
+    await call('set_track_coloring', { room, ...GENES })
+
+    text(await call('clear_track_coloring', { room }))
+
+    expect((await stateOf(room)).structureAppearance.trackColoring).toBeNull()
+    expect(text(await call('read_viewer_state', { room }))).toContain(
+      'Track coloring: none is set; the beads take the color ramp.',
+    )
+  })
+
+  it('stays when a Viewer fails to draw it, and the reply carries the reason', async () => {
+    const room = await withEnsemble()
+    const viewer = await joinAndSync(room)
+
+    const replying = call('set_track_coloring', { room, ...GENES })
+    const { version } = (await viewer.next()) as { version: number }
+    viewer.send({ type: 'realized', version, kind: 'trace', result: { outcome: 'failed', reason: 'not a BED file' } })
+    const reply = text(await replying)
+
+    expect(reply).toMatch(/^Applied, but the Viewer failed to draw it: not a BED file\./)
+    expect((await stateOf(room)).structureAppearance.trackColoring).toEqual(GENES)
+  })
+
+  it('is refused with no ensemble loaded', async () => {
+    const room = await openRoom()
+    const result = await call('set_track_coloring', { room, ...GENES })
+    expect(result.isError).toBe(true)
+    expect(result.content[0].text).toMatch(/^Error: No ensemble is loaded\./)
+  })
+})
+
 describe('read_viewer_state', () => {
   it('tells the viewer state, the Viewers connected and what the model did not cause', async () => {
     const room = await openRoom()
@@ -343,6 +397,7 @@ describe('get_shareable_url', () => {
         pointOpacity: 0.375,
         colorRamp: 'peter_kovesi_rainbow_bgyr_35_85_c72_n256',
         isCircular: false,
+        trackColoring: null,
       },
       // Spacewalk spells the camera's target tx, ty, tz, as CameraLightingRig.getState does.
       cameraLightingRig: { position: { x: 1, y: 2, z: 3 }, target: { tx: 0, ty: 0, tz: 0 } },
@@ -632,6 +687,15 @@ describe('load_session', () => {
     })
   })
 
+  it('takes a malformed track coloring, or none, as no track coloring', async () => {
+    const room = await openRoom()
+    for (const trackColoring of [{ url: 'https://example.org/genes.bed' }, 'genes.bed', undefined]) {
+      const session = await writeSessionString({ url: ENSEMBLE_URL, structureAppearance: { trackColoring } })
+      text(await call('load_session', { room, session }))
+      expect((await stateOf(room)).structureAppearance.trackColoring).toBeNull()
+    }
+  })
+
   it('takes viewer settings as the viewer page does: a section missing or malformed is its default', async () => {
     const room = await openRoom()
     const fixtures = { gnomon: { visible: true }, groundPlane: { visible: true } }
@@ -705,6 +769,7 @@ describe('load_session', () => {
   it('reads back what get_shareable_url wrote', async () => {
     const room = await openRoom()
     await call('load_session', { room, session: `${VIEWER}?spacewalkSessionURL=${BLOCK_FROM_SPACEWALK}&viewerSettings=${SETTINGS_FROM_SPACEWALK}` })
+    await env.ROOM.getByName(room).propose({ type: 'set-track-coloring', url: 'https://example.org/genes.bed', name: 'Genes' })
     const before = await stateOf(room)
     const { url } = shareableUrlIn(text(await call('get_shareable_url', { room }, shortenerDown)))
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { PROTOCOL_VERSION, RoomMessage, ViewerMessage, isSamePlace } from '../src/protocol.ts'
+import { PROTOCOL_VERSION, Proposal, RoomMessage, ViewerMessage, isSamePlace } from '../src/protocol.ts'
+import { STATE } from './fakeSocket.ts'
 
 describe('a Viewer joining a Room', () => {
   it('sends a join carrying the protocol version', () => {
@@ -93,5 +94,32 @@ describe('a place', () => {
     const named = { url, groupKey: 'replica0_chr1', traceKey: null }
     expect(isSamePlace(named, { ...named, groupKey: null })).toBe(false)
     expect(isSamePlace(named, { ...named })).toBe(true)
+  })
+})
+
+describe('track coloring', () => {
+  const genes = { url: 'https://example.com/genes.bed', name: 'Genes' }
+
+  it('is set by naming a track file, and cleared', () => {
+    expect(Proposal.safeParse({ type: 'set-track-coloring', ...genes }).success).toBe(true)
+    expect(Proposal.safeParse({ type: 'set-track-coloring', url: genes.url }).success).toBe(false)
+    expect(Proposal.safeParse({ type: 'clear-track-coloring' }).success).toBe(true)
+  })
+
+  it('travels in the structure appearance of a state', () => {
+    const appearance = { ...STATE.structureAppearance, trackColoring: genes }
+    const message = { type: 'state', version: 1, state: { ...STATE, structureAppearance: appearance }, loaded: null }
+    expect(RoomMessage.parse(message)).toMatchObject({ state: { structureAppearance: { trackColoring: genes } } })
+  })
+
+  it('reads as none when a state leaves it out, as a Room stored before it does', () => {
+    const { trackColoring: _, ...appearance } = STATE.structureAppearance
+    const message = { type: 'state', version: 1, state: { ...STATE, structureAppearance: appearance }, loaded: null }
+    expect(RoomMessage.parse(message)).toMatchObject({ state: { structureAppearance: { trackColoring: null } } })
+  })
+
+  it('is no part of a structure appearance patch: it has proposals of its own', () => {
+    const proposal = { type: 'set-structure-appearance', patch: { colorRamp: 'viridis', trackColoring: genes } }
+    expect(Proposal.parse(proposal)).toEqual({ type: 'set-structure-appearance', patch: { colorRamp: 'viridis' } })
   })
 })

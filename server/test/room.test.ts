@@ -31,6 +31,7 @@ describe('opening a Room', () => {
           pointOpacity: 0.375,
           colorRamp: 'peter_kovesi_rainbow_bgyr_35_85_c72_n256',
           isCircular: false,
+          trackColoring: null,
         },
         viewerSettings: {
           background: { r: 1, g: 1, b: 1 },
@@ -392,3 +393,73 @@ function backgroundOf(result: Result) {
 function closeTo({ r, g, b }: Color) {
   return { r: expect.closeTo(r, 5), g: expect.closeTo(g, 5), b: expect.closeTo(b, 5) }
 }
+
+describe('track coloring', () => {
+  const url = 'https://example.com/a.sw'
+  const genes = { url: 'https://example.com/genes.bed', name: 'Genes' }
+  const peaks = { url: 'https://example.com/peaks.bed', name: 'CTCF peaks' }
+
+  async function colored() {
+    const room = freshRoom()
+    await room.open()
+    await room.propose({ type: 'load-ensemble', url })
+    await room.propose({ type: 'set-track-coloring', ...genes })
+    return room
+  }
+
+  it('is none in a Room just opened', async () => {
+    const room = freshRoom()
+    expect(await room.open()).toMatchObject({ state: { structureAppearance: { trackColoring: null } } })
+  })
+
+  it('names the track file it is set to', async () => {
+    const room = await colored()
+    expect(await room.read()).toMatchObject({
+      version: 2,
+      state: { structureAppearance: { trackColoring: genes } },
+    })
+  })
+
+  it('holds one track: a second replaces the first', async () => {
+    const room = await colored()
+    const result = await room.propose({ type: 'set-track-coloring', ...peaks })
+    expect(result).toMatchObject({ state: { structureAppearance: { trackColoring: peaks } } })
+  })
+
+  it('is refused with no ensemble loaded', async () => {
+    const room = freshRoom()
+    await room.open()
+    expect(await room.propose({ type: 'set-track-coloring', ...genes })).toMatchObject({ ok: false })
+    expect(await room.read()).toMatchObject({ version: 0 })
+  })
+
+  it('is cleared', async () => {
+    const room = await colored()
+    const result = await room.propose({ type: 'clear-track-coloring' })
+    expect(result).toMatchObject({ state: { structureAppearance: { trackColoring: null } } })
+  })
+
+  it('ends when another ensemble loads', async () => {
+    const room = await colored()
+    const result = await room.propose({ type: 'load-ensemble', url: 'https://example.com/b.sw' })
+    expect(result).toMatchObject({ state: { structureAppearance: { trackColoring: null } } })
+  })
+
+  it('ends when a color ramp is picked, and stays through any other appearance change', async () => {
+    const room = await colored()
+    const radius = await room.propose({ type: 'set-structure-appearance', patch: { ballRadiusIndex: 7 } })
+    expect(radius).toMatchObject({ state: { structureAppearance: { trackColoring: genes } } })
+    const ramp = await room.propose({ type: 'set-structure-appearance', patch: { colorRamp: 'viridis' } })
+    expect(ramp).toMatchObject({ state: { structureAppearance: { colorRamp: 'viridis', trackColoring: null } } })
+  })
+
+  it('reads as none in a Room stored before it existed', async () => {
+    const room = await colored()
+    await runInDurableObject(room, async (_, ctx) => {
+      const current = (await ctx.storage.get<any>('current'))!
+      delete current.state.structureAppearance.trackColoring
+      await ctx.storage.put('current', current)
+    })
+    expect(await room.read()).toMatchObject({ state: { structureAppearance: { trackColoring: null } } })
+  })
+})

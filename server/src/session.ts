@@ -8,6 +8,7 @@ import {
   Color,
   RADIUS_LADDER_LENGTH,
   SceneFixture,
+  TrackColoring,
   type Proposal,
   type RenderStyle,
   type StructureAppearance,
@@ -299,6 +300,7 @@ function readStructureAppearance(record: Record<string, unknown>): StructureAppe
     pointOpacity: isPositive(record.pointOpacity) && record.pointOpacity <= 1 ? record.pointOpacity : values.pointOpacity,
     colorRamp: typeof record.colorRamp === 'string' && record.colorRamp !== '' ? record.colorRamp : values.colorRamp,
     isCircular: typeof record.isCircular === 'boolean' ? record.isCircular : values.isCircular,
+    trackColoring: TrackColoring.safeParse(record.trackColoring).data ?? null,
   }
 }
 

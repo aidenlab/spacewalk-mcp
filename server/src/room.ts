@@ -15,7 +15,7 @@ import {
   type StateMessage,
   type ViewerState,
 } from '@aidenlab/spacewalk-remote/protocol'
-import { apply, emptyViewerState, withLearned, type Learned } from './viewerState.ts'
+import { apply, emptyViewerState, fromStorage, withLearned, type Learned } from './viewerState.ts'
 
 /** A Room unused for this long expires. */
 const IDLE_LIFETIME_MS = 24 * 60 * 60 * 1000
@@ -168,7 +168,7 @@ export class Room extends DurableObject<Env> {
    * the new state for one it has already seen. Only `open_viewer` calls this.
    */
   async open(): Promise<Result> {
-    let current = await this.ctx.storage.get<Current>(CURRENT)
+    let current = await this.stored()
     if (!current) {
       const expiredAt = await this.ctx.storage.get<number>(EXPIRED)
       const version = expiredAt === undefined ? 0 : expiredAt + 1
@@ -604,7 +604,7 @@ export class Room extends DurableObject<Env> {
 
   /** The current version, or why there is none. */
   private async live(): Promise<({ ok: true } & Current) | Refusal> {
-    const current = await this.ctx.storage.get<Current>(CURRENT)
+    const current = await this.stored()
     if (current) return { ok: true, ...current }
     if ((await this.ctx.storage.get<number>(EXPIRED)) !== undefined) {
       return {
@@ -614,6 +614,12 @@ export class Room extends DurableObject<Env> {
       }
     }
     return { ok: false, reason: 'room-unknown', message: 'No such Room. Call open_viewer.' }
+  }
+
+  /** The current version as stored, read as this Room's code has it; none before the Room opens. */
+  private async stored(): Promise<Current | undefined> {
+    const current = await this.ctx.storage.get<Current>(CURRENT)
+    return current && { ...current, state: fromStorage(current.state) }
   }
 
   /** The Room has been used: it expires a day from now. */
