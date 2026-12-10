@@ -585,7 +585,7 @@ describe('load_session', () => {
 
     const reply = text(await call('load_session', { room, session }))
 
-    expect(reply).toContain('IGV tracks and the Hi-C map in this session were not loaded.')
+    expect(reply).toContain('The Hi-C map and the IGV tracks in this session were not loaded.')
     expect(reply).toContain('Applied, not shown yet — no viewer is open. Version 1.')
     expect(await stateOf(room)).toMatchObject(LOADED)
   })
@@ -636,7 +636,7 @@ describe('load_session', () => {
 
     const reply = text(await call('load_session', { room, session: WHOLE_SESSION_FROM_SPACEWALK }))
 
-    expect(reply).toContain('IGV tracks and the Hi-C map in this session were not loaded.')
+    expect(reply).toContain('The Hi-C map and the IGV tracks in this session were not loaded.')
     expect(await stateOf(room)).toMatchObject(LOADED)
   })
 
@@ -763,6 +763,192 @@ describe('load_session', () => {
       const result = await call('load_session', { room, session: 'https://t.3dg.io/xyz' }, redirect('https://example.org/'))
       expect(result.isError).toBe(true)
       expect(result.content[0].text).toMatch(/^Error: That URL carries no Spacewalk session/)
+    })
+  })
+
+  describe('a full-app session with checked IGV tracks', () => {
+    const SUBCOMPARTMENTS = {
+      name: 'A673 subcompartments',
+      url: 'https://encode-public.s3.amazonaws.com/2023/02/28/72e6b3d3/ENCFF037QTG.bed.gz',
+    }
+    const SEQUENCE = { type: 'sequence', order: -9007199254740991 }
+
+    /** A full-app Share URL whose Spacewalk block checks these ids, beside this IGV session. */
+    async function fullAppUrl(igvPanelState: unknown, igv: unknown): Promise<string> {
+      const block = await writeSessionString({ url: ENSEMBLE_URL, igvPanelState })
+      return `${FULL_APP}?spacewalkSessionURL=${block}&sessionURL=${await writeSessionString(igv)}`
+    }
+
+    it('colors the ensemble by the checked subcompartment BED', async () => {
+      const room = await openRoom()
+      // The index counts igv's track views, the sequence track among them, so it is not a place in `tracks`.
+      const session = await fullAppUrl(['A673 subcompartments|1'], {
+        genome: 'hg38',
+        tracks: [SEQUENCE, { ...SUBCOMPARTMENTS, type: 'annotation', format: 'bed' }],
+      })
+
+      const reply = text(await call('load_session', { room, session }))
+
+      expect((await stateOf(room)).structureAppearance.trackColoring).toEqual(SUBCOMPARTMENTS)
+      expect(reply).toContain('Colored from A673 subcompartments.')
+    })
+
+    it('colors by the first of two checked tracks, and names the other', async () => {
+      const room = await openRoom()
+      const peaks = { name: 'CTCF peaks', url: 'https://example.org/ctcf.bed', type: 'annotation' }
+      const session = await fullAppUrl(['A673 subcompartments|2', 'CTCF peaks|1'], {
+        tracks: [SEQUENCE, peaks, { ...SUBCOMPARTMENTS, type: 'annotation' }],
+      })
+
+      const reply = text(await call('load_session', { room, session }))
+
+      expect((await stateOf(room)).structureAppearance.trackColoring).toEqual(SUBCOMPARTMENTS)
+      expect(reply).toContain('Colored from A673 subcompartments.')
+      expect(reply).toContain('Other checked tracks were not used: CTCF peaks.')
+    })
+
+    it.each([
+      ['named by its format', { format: 'bigwig', url: 'https://example.org/signal.bw' }, 'bigwig'],
+      ['known by its file name', { url: 'https://example.org/signal.bigWig?x=1' }, 'bigwig'],
+      ['a bigBed', { url: 'https://example.org/genes.bb', format: 'bigbed' }, 'bigbed'],
+    ])('sets no track coloring for a checked track Spacewalk cannot read: %s', async (_, track, format) => {
+      const room = await openRoom()
+      const session = await fullAppUrl(['Signal|1'], { tracks: [SEQUENCE, { name: 'Signal', type: 'wig', ...track }] })
+
+      const reply = text(await call('load_session', { room, session }))
+
+      expect((await stateOf(room)).structureAppearance.trackColoring).toBeNull()
+      expect(reply).toContain(`Signal can't color the ensemble here: ${format}.`)
+      expect(reply).not.toContain('Colored from')
+    })
+
+    it('sets no track coloring when none is checked, and lists the tracks not loaded', async () => {
+      const room = await openRoom()
+      const session = await fullAppUrl('none', { tracks: [SEQUENCE, SUBCOMPARTMENTS] })
+
+      const reply = text(await call('load_session', { room, session }))
+
+      expect((await stateOf(room)).structureAppearance.trackColoring).toBeNull()
+      expect(reply).not.toContain('Colored from')
+      expect(reply).toContain(`The IGV tracks in this session were not loaded: A673 subcompartments (${SUBCOMPARTMENTS.url}).`)
+    })
+
+    it('says which checked tracks are not in the IGV session', async () => {
+      const room = await openRoom()
+      const session = await fullAppUrl(['Gone|1', 'A673 subcompartments|2'], { tracks: [SEQUENCE, SUBCOMPARTMENTS] })
+
+      const reply = text(await call('load_session', { room, session }))
+
+      expect((await stateOf(room)).structureAppearance.trackColoring).toEqual(SUBCOMPARTMENTS)
+      expect(reply).toContain('Checked tracks not in the IGV session, so not used: Gone.')
+    })
+
+    it.each([
+      ['a URL to a session file', 'https://example.org/igv-session.json', 'it is a URL to a session file, which is not fetched'],
+      ['unreadable', 'blob:nonsense', 'it could not be read'],
+    ])('says it could not follow the checked tracks when the IGV part is %s', async (_, igv, why) => {
+      const room = await openRoom()
+      const block = await writeSessionString({ url: ENSEMBLE_URL, igvPanelState: ['A673 subcompartments|1'] })
+
+      const reply = text(await call('load_session', { room, session: `${FULL_APP}?spacewalkSessionURL=${block}&sessionURL=${igv}` }))
+
+      expect((await stateOf(room)).structureAppearance.trackColoring).toBeNull()
+      expect(reply).toContain(`The checked IGV tracks could not be followed to color the ensemble: ${why}.`)
+    })
+
+    it('sets no track coloring when the session has no IGV part', async () => {
+      const room = await openRoom()
+      const block = await writeSessionString({ url: ENSEMBLE_URL, igvPanelState: ['A673 subcompartments|1'] })
+
+      const reply = text(await call('load_session', { room, session: `${FULL_APP}?spacewalkSessionURL=${block}` }))
+
+      expect((await stateOf(room)).structureAppearance.trackColoring).toBeNull()
+      expect(reply).not.toContain('IGV')
+    })
+
+    it('reads a saved session file, whose IGV part sits beside the Spacewalk block', async () => {
+      const room = await openRoom()
+      const session = await writeSessionString({
+        spacewalk: { url: ENSEMBLE_URL, igvPanelState: ['A673 subcompartments|1'] },
+        igv: { tracks: [SEQUENCE, SUBCOMPARTMENTS] },
+      })
+
+      const reply = text(await call('load_session', { room, session }))
+
+      expect((await stateOf(room)).structureAppearance.trackColoring).toEqual(SUBCOMPARTMENTS)
+      expect(reply).toContain('Colored from A673 subcompartments.')
+    })
+
+    it.each([
+      ['a list of names', ['A673 subcompartments']],
+      ['one name', 'A673 subcompartments'],
+    ])('resolves a legacy session, which stores %s, by name', async (_, igvPanelState) => {
+      const room = await openRoom()
+      const session = await fullAppUrl(igvPanelState, { tracks: [SEQUENCE, SUBCOMPARTMENTS] })
+
+      text(await call('load_session', { room, session }))
+
+      expect((await stateOf(room)).structureAppearance.trackColoring).toEqual(SUBCOMPARTMENTS)
+    })
+
+    it('reads a legacy session as the full app does: the first track of each name, once', async () => {
+      const room = await openRoom()
+      const second = { name: 'A673 subcompartments', url: 'https://example.org/second.bed' }
+      const session = await fullAppUrl(['A673 subcompartments', 'A673 subcompartments'], { tracks: [SUBCOMPARTMENTS, second] })
+
+      const reply = text(await call('load_session', { room, session }))
+
+      expect((await stateOf(room)).structureAppearance.trackColoring).toEqual(SUBCOMPARTMENTS)
+      expect(reply).not.toContain('Other checked tracks')
+    })
+
+    it('ignores a bare name among name|index ids, as the full app does', async () => {
+      const room = await openRoom()
+      const peaks = { name: 'CTCF peaks', url: 'https://example.org/ctcf.bed' }
+      const session = await fullAppUrl(['CTCF peaks', 'A673 subcompartments|2'], { tracks: [SEQUENCE, peaks, SUBCOMPARTMENTS] })
+
+      const reply = text(await call('load_session', { room, session }))
+
+      expect((await stateOf(room)).structureAppearance.trackColoring).toEqual(SUBCOMPARTMENTS)
+      expect(reply).not.toContain('CTCF peaks,')
+      expect(reply).not.toContain('Other checked tracks')
+    })
+
+    it('tells apart checked tracks of the same name by their order', async () => {
+      const room = await openRoom()
+      const first = { name: 'Peaks', url: 'https://example.org/first.bed' }
+      const second = { name: 'Peaks', url: 'https://example.org/second.bed' }
+      const session = await fullAppUrl(['Peaks|4', 'Peaks|2'], { tracks: [SEQUENCE, first, SUBCOMPARTMENTS, second] })
+
+      const reply = text(await call('load_session', { room, session }))
+
+      expect((await stateOf(room)).structureAppearance.trackColoring).toEqual(second)
+      expect(reply).toContain('Other checked tracks were not used: Peaks.')
+    })
+
+    it('finds a track whose name holds a bar', async () => {
+      const room = await openRoom()
+      const track = { name: 'H3K27ac | A673', url: 'https://example.org/h3k27ac.bed' }
+      const session = await fullAppUrl(['H3K27ac | A673|1'], { tracks: [SEQUENCE, track] })
+
+      text(await call('load_session', { room, session }))
+
+      expect((await stateOf(room)).structureAppearance.trackColoring).toEqual(track)
+    })
+
+    it.each([
+      ['a BED known by its gzipped file name', 'https://example.org/genes.bed.gz', undefined],
+      ['a bedGraph known by its format', 'https://example.org/signal.txt', 'bedgraph'],
+      ['a bedGraph known by its file name', 'https://example.org/signal.bdg', undefined],
+      ['a narrowPeak, which Spacewalk reads as BED', 'https://example.org/peaks.narrowPeak.gz', undefined],
+      ['a file whose name tells no format', 'https://www.encodeproject.org/files/ENCFF037QTG/@@download', undefined],
+    ])('colors by %s', async (_, url, format) => {
+      const room = await openRoom()
+      const session = await fullAppUrl(['Signal|0'], { tracks: [{ name: 'Signal', url, format }] })
+
+      text(await call('load_session', { room, session }))
+
+      expect((await stateOf(room)).structureAppearance.trackColoring).toEqual({ name: 'Signal', url })
     })
   })
 
